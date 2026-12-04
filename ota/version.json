@@ -1,8 +1,8 @@
 {
   "game": "Mecha Haven - مدينة الآليين",
   "godot_version": "4.4.1",
-  "version": 3,
-  "label": "1.2 - ترقية الزعماء، القتال التكتيكي، وحلبة الموجات اللانهائية",
-  "pck_url": "https://github.com/amreamre1994-oss/clash-of-keeps/releases/download/v1.2/mecha-haven.pck",
-  "notes": "ترقية القائد راشد (Vanguard-07) والزعماء الثلاثة (Atlas-09 و Ronin-04 و Titan-06)، إضافة زر تلقائي للإطلاق المستمر، ضربات حرجة 18%، أثر الداش الضوئي، 15 برميل طاقة متفجر و6 صناديق كنوز، موسيقى خلفية ديناميكية، وحلبة الموجات اللانهائية بالجنوب."
+  "version": 4,
+  "label": "1.2.1 - إصلاح التحديث التلقائي (OTA) للحركة وإطلاق النار",
+  "pck_url": "https://github.com/amreamre1994-oss/clash-of-keeps/releases/download/v1.2.1/mecha-haven.pck",
+  "notes": "إصلاح عاجل للتحديث التلقائي (OTA): إعادة تحميل الأنظمة الأساسية (GameData/GameState/SoundFX) تلقائياً عند الترقية من v1.0 أو v1.1 أو v1.2 لضمان عمل الحركة وإطلاق النار والموسيقى وحلبة الموجات بسلاسة تامة."
 }

@@ -69,10 +69,11 @@ func _mount_cached_patch_if_any() -> void:
 			var hdr := f.get_buffer(16)
 			f.close()
 			if validate_pck_header(hdr):
-				ProjectSettings.load_resource_pack(PATCH_PATH, true)
+				if ProjectSettings.load_resource_pack(PATCH_PATH, true):
+					_sync_ota_autoloads()
 
 func _get_local_ota_version() -> int:
-	var v := GameData.GAME_VERSION_INT
+	var v := int(GameData.get("GAME_VERSION_INT"))
 	if FileAccess.file_exists(META_PATH):
 		var f := FileAccess.open(META_PATH, FileAccess.READ)
 		if f:
@@ -144,11 +145,49 @@ func _on_http_completed(result: int, response_code: int, _headers: PackedStringA
 		if mf:
 			mf.store_string(JSON.stringify(_remote_info))
 			mf.close()
-		ProjectSettings.load_resource_pack(PATCH_PATH, true)
+		if ProjectSettings.load_resource_pack(PATCH_PATH, true):
+			_sync_ota_autoloads()
 		_progress_bar.value = 100.0
 		_status_lbl.text = "تم تثبيت التحديث بنجاح! جارٍ التشغيل..."
 		await get_tree().create_timer(0.45).timeout
 		_enter_game()
+
+func _sync_ota_autoloads() -> void:
+	var root := get_tree().root
+	var gd := root.get_node_or_null("GameData")
+	var gs := root.get_node_or_null("GameState")
+	var sfx := root.get_node_or_null("SoundFX")
+	if gd == null or gs == null or sfx == null:
+		return
+	var s_gd := _load_fresh_script("res://scripts/autoload/game_data.gd")
+	if s_gd != null and gd.get_script() != s_gd:
+		gd.set_script(s_gd)
+	var s_gs := _load_fresh_script("res://scripts/autoload/game_state.gd")
+	if s_gs != null and gs.get_script() != s_gs:
+		gs.set_script(s_gs)
+		gs.call("_ready")
+	var s_sfx := _load_fresh_script("res://scripts/autoload/sound_fx.gd")
+	if s_sfx != null and sfx.get_script() != s_sfx:
+		for ch in sfx.get_children():
+			sfx.remove_child(ch)
+			ch.queue_free()
+		sfx.set_script(s_sfx)
+		sfx.call("_ready")
+
+static func _load_fresh_script(gd_path: String) -> Script:
+	var gdc_path := gd_path.replace(".gd", ".gdc")
+	if FileAccess.file_exists(gdc_path):
+		var s_bin := ResourceLoader.load(gdc_path, "", ResourceLoader.CACHE_MODE_IGNORE) as Script
+		if s_bin != null:
+			return s_bin
+	if FileAccess.file_exists(gd_path):
+		var src := FileAccess.get_file_as_string(gd_path)
+		if not src.is_empty():
+			var scr := GDScript.new()
+			scr.source_code = src
+			if scr.reload() == OK:
+				return scr
+	return null
 
 func _finish_without_update(msg: String) -> void:
 	if _transitioned:

@@ -1,5 +1,6 @@
 extends Node3D
 
+const EXPECTED_GAME_VERSION_INT := 4
 const CAM_OFFSET := Vector3(0.0, 12.6, 11.2)
 
 var _world_info: Dictionary = {}
@@ -13,6 +14,54 @@ var _inv_dlg: InventoryDialog
 var _menu_dlg: MenuDialog
 var _wave_mgr: WaveArenaManager
 var _preview_cam_lock: bool = false
+
+func _enter_tree() -> void:
+	_sync_ota_autoloads()
+
+func _sync_ota_autoloads() -> void:
+	var root := get_tree().root
+	var gd := root.get_node_or_null("GameData")
+	var gs := root.get_node_or_null("GameState")
+	var sfx := root.get_node_or_null("SoundFX")
+	if gd == null or gs == null or sfx == null:
+		return
+	var needs_sync := int(gd.get("GAME_VERSION_INT")) < EXPECTED_GAME_VERSION_INT \
+		or not ("auto_fire_enabled" in gs) \
+		or not ("music_enabled" in gs) \
+		or not ("best_wave" in gs) \
+		or not gs.has_method("record_wave_cleared") \
+		or not sfx.has_method("set_music_state")
+	if not needs_sync:
+		return
+	var s_gd := _load_fresh_script("res://scripts/autoload/game_data.gd")
+	if s_gd != null:
+		gd.set_script(s_gd)
+	var s_gs := _load_fresh_script("res://scripts/autoload/game_state.gd")
+	if s_gs != null:
+		gs.set_script(s_gs)
+		gs.call("_ready")
+	var s_sfx := _load_fresh_script("res://scripts/autoload/sound_fx.gd")
+	if s_sfx != null:
+		for ch in sfx.get_children():
+			sfx.remove_child(ch)
+			ch.queue_free()
+		sfx.set_script(s_sfx)
+		sfx.call("_ready")
+
+static func _load_fresh_script(gd_path: String) -> Script:
+	var gdc_path := gd_path.replace(".gd", ".gdc")
+	if FileAccess.file_exists(gdc_path):
+		var s_bin := ResourceLoader.load(gdc_path, "", ResourceLoader.CACHE_MODE_IGNORE) as Script
+		if s_bin != null:
+			return s_bin
+	if FileAccess.file_exists(gd_path):
+		var src := FileAccess.get_file_as_string(gd_path)
+		if not src.is_empty():
+			var scr := GDScript.new()
+			scr.source_code = src
+			if scr.reload() == OK:
+				return scr
+	return null
 
 func _ready() -> void:
 	add_to_group("game_world_controller")
@@ -143,7 +192,7 @@ func _process(delta: float) -> void:
 		_camera.global_position += shake_off
 		_camera.look_at(_player.global_position + Vector3(0, 0.8, 0), Vector3.UP)
 
-	if is_instance_valid(_player):
+	if is_instance_valid(_player) and SoundFX.has_method("set_music_state"):
 		var boss_up := is_instance_valid(_hud) and is_instance_valid(_hud._boss_panel) and _hud._boss_panel.visible
 		var wave_up := is_instance_valid(_wave_mgr) and _wave_mgr.wave_active
 		if boss_up or wave_up:

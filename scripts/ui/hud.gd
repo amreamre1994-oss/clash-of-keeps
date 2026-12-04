@@ -465,7 +465,7 @@ func _process(delta: float) -> void:
 		_touch_draw.dash_cd_sec = player.dash_cooldown_left
 		_touch_draw.dash_cd_ratio = player.dash_cooldown_left / maxf(0.01, player.dash_cooldown_max)
 		_touch_draw.nova_charge = player.special_charge
-		_touch_draw.auto_fire_on = GameState.auto_fire_enabled
+		_touch_draw.auto_fire_on = bool(GameState.get("auto_fire_enabled"))
 		_touch_draw.pulse_t += delta
 		_touch_draw.queue_redraw()
 
@@ -509,14 +509,16 @@ func _input(event: InputEvent) -> void:
 					if is_instance_valid(player):
 						player.trigger_special()
 				elif st.position.distance_to(_touch_draw.auto_center) <= 46.0:
-					GameState.auto_fire_enabled = not GameState.auto_fire_enabled
-					GameState.save_game()
-					_touch_draw.auto_fire_on = GameState.auto_fire_enabled
+					var next_af := not bool(GameState.get("auto_fire_enabled"))
+					if "auto_fire_enabled" in GameState:
+						GameState.set("auto_fire_enabled", next_af)
+						GameState.save_game()
+					_touch_draw.auto_fire_on = next_af
 					_touch_draw.queue_redraw()
 					SoundFX.play("ui_click", -6.0)
 					GameState.toast_message.emit(
-						"الإطلاق التلقائي: مفعّل" if GameState.auto_fire_enabled else "الإطلاق التلقائي: متوقف",
-						Color(0.35, 1.0, 0.55) if GameState.auto_fire_enabled else Color(0.85, 0.85, 0.90)
+						"الإطلاق التلقائي: مفعّل" if next_af else "الإطلاق التلقائي: متوقف",
+						Color(0.35, 1.0, 0.55) if next_af else Color(0.85, 0.85, 0.90)
 					)
 				elif st.position.distance_to(_touch_draw.fire_center) <= 95.0 and _aim_finger == -1:
 					_aim_finger = st.index

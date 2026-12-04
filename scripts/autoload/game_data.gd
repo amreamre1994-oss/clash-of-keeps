@@ -1,7 +1,7 @@
 extends Node
 
-const GAME_VERSION_INT := 3
-const GAME_VERSION_LABEL := "1.2"
+const GAME_VERSION_INT := 4
+const GAME_VERSION_LABEL := "1.2.1"
 
 const ZONE_ORDER := ["hub", "solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena"]
 

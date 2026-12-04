@@ -67,9 +67,12 @@ func _build_ui() -> void:
 
 	_music_btn = UIThemeHelper.make_btn("الموسيقى الخلفية: مفعّلة", Color(0.24, 0.32, 0.46), Color(0.55, 0.72, 0.95), Vector2(410, 44), 18)
 	_music_btn.pressed.connect(func():
-		GameState.music_enabled = not GameState.music_enabled
-		GameState.save_game()
-		SoundFX.refresh_music_enabled()
+		var next_music := not bool(GameState.get("music_enabled"))
+		if "music_enabled" in GameState:
+			GameState.set("music_enabled", next_music)
+			GameState.save_game()
+		if SoundFX.has_method("refresh_music_enabled"):
+			SoundFX.refresh_music_enabled()
 		_refresh_audio_labels()
 	)
 	vbox.add_child(_music_btn)
@@ -103,9 +106,10 @@ func close_dialog() -> void:
 
 func _refresh_audio_labels() -> void:
 	_sfx_btn.text = "المؤثرات الصوتية: مفعّلة" if GameState.sfx_enabled else "المؤثرات الصوتية: صامت"
-	_music_btn.text = "الموسيقى الخلفية: مفعّلة" if GameState.music_enabled else "الموسيقى الخلفية: صامت"
+	var music_on := bool(GameState.get("music_enabled")) if ("music_enabled" in GameState) else true
+	_music_btn.text = "الموسيقى الخلفية: مفعّلة" if music_on else "الموسيقى الخلفية: صامت"
 	if is_instance_valid(_wave_btn):
-		_wave_btn.text = "حلبة الموجات اللانهائية (أفضل موجة: %d)" % GameState.best_wave
+		_wave_btn.text = "حلبة الموجات اللانهائية (أفضل موجة: %d)" % int(GameState.get("best_wave"))
 
 func _on_reset_pressed() -> void:
 	if not _confirm_reset:
@@ -113,7 +117,8 @@ func _on_reset_pressed() -> void:
 		_reset_btn.text = "اضغط مجدداً لتأكيد مسح التقدم!"
 	else:
 		GameState.reset_save()
-		SoundFX.refresh_music_enabled()
+		if SoundFX.has_method("refresh_music_enabled"):
+			SoundFX.refresh_music_enabled()
 		close_dialog()
 		recall_hub_requested.emit()
 		GameState.toast_message.emit("تم بدء مغامرة جديدة من المستوى 1", Color(0.35, 0.90, 1.0))

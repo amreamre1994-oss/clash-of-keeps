@@ -272,7 +272,7 @@ func _physics_process(delta: float) -> void:
 		if move_vec.length_squared() > 0.04:
 			aim_dir = move_vec.normalized()
 
-	var auto_firing := GameState.auto_fire_enabled and current_zone != "hub" and is_instance_valid(locked_enemy) and target_dist <= w_range * 1.15
+	var auto_firing := bool(GameState.get("auto_fire_enabled")) and current_zone != "hub" and is_instance_valid(locked_enemy) and target_dist <= w_range * 1.15
 	var firing := aim_active or Input.is_action_pressed("fire") or auto_firing
 
 	if firing:

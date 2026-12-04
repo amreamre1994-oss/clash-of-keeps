@@ -31,7 +31,7 @@ func end_wave_run(reason_toast: String = "") -> void:
 		if is_instance_valid(bot):
 			bot.queue_free()
 	_wave_enemies.clear()
-	wave_state_changed.emit(false, 0, 0, GameState.best_wave)
+	wave_state_changed.emit(false, 0, 0, int(GameState.get("best_wave")))
 	if not reason_toast.is_empty():
 		GameState.toast_message.emit(reason_toast, Color(0.98, 0.65, 0.30))
 
@@ -93,7 +93,7 @@ func _spawn_next_wave() -> void:
 		_spawn_wave_bot(b_id, boss_pos, hp_mult * 0.78)
 
 	var total := get_remaining_count()
-	wave_state_changed.emit(true, current_wave, total, GameState.best_wave)
+	wave_state_changed.emit(true, current_wave, total, int(GameState.get("best_wave")))
 	if is_boss_wave:
 		GameState.toast_message.emit("الموجة %d — موجة الزعيم!" % current_wave, Color(1.0, 0.40, 0.28))
 	else:
@@ -114,7 +114,7 @@ func _on_wave_bot_defeated(_eid: String, _is_boss: bool, _anchor: Vector3) -> vo
 	if not wave_active:
 		return
 	var rem := get_remaining_count()
-	wave_state_changed.emit(true, current_wave, rem, GameState.best_wave)
+	wave_state_changed.emit(true, current_wave, rem, int(GameState.get("best_wave")))
 	if rem <= 0:
 		_on_wave_cleared()
 
@@ -125,10 +125,11 @@ func _on_wave_cleared() -> void:
 	GameState.heal(GameState.max_hp * 0.25)
 	if cleared % 2 == 0:
 		GameState.add_material("plasma_core" if cleared >= 4 else "energy_cell", 1)
-	GameState.record_wave_cleared(cleared)
+	if GameState.has_method("record_wave_cleared"):
+		GameState.record_wave_cleared(cleared)
 	SoundFX.play("wave_clear", -5.0)
 	if is_instance_valid(get_parent()):
 		WorldEffects.spawn_nova_ring(get_parent(), ARENA_CENTER, 12.0, Color(0.75, 0.36, 1.0))
 	GameState.toast_message.emit("نجحت الموجة %d! +%d خردة" % [cleared, reward_scrap], Color(0.38, 1.0, 0.56))
-	wave_state_changed.emit(true, current_wave, 0, GameState.best_wave)
+	wave_state_changed.emit(true, current_wave, 0, int(GameState.get("best_wave")))
 	_next_wave_timer = 2.8
