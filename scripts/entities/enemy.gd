@@ -203,7 +203,14 @@ func _ready() -> void:
 		var aura := AssetLibrary.make_textured_ring(2.75, enemy_color, 0.82)
 		aura.position = Vector3(0, 0.06, 0)
 		add_child(aura)
+	elif enemy_id == "charger_bot":
+		var charge_aura := AssetLibrary.make_textured_ring(1.25, Color(0.68, 0.25, 1.0), 0.78)
+		charge_aura.position = Vector3(0, 0.06, 0)
+		add_child(charge_aura)
 
+	var rim_v := 0.28 if is_boss else 0.45
+	var rim_c := Color(1.0, 0.96, 0.86) if is_boss else enemy_color.lightened(0.35)
+	var spec_v := 0.26 if is_boss else 0.46
 	var loaded := AssetLibrary.spawn_character_model(
 		cfg["path"],
 		cfg["scale"],
@@ -212,12 +219,38 @@ func _ready() -> void:
 		cfg["tint"],
 		float(cfg["str"]),
 		[],
-		0.22
+		rim_v,
+		rim_c,
+		spec_v
 	)
 	_mesh_root = loaded["root"]
 	_anim = loaded["anim"]
 	_flash_meshes = loaded["meshes"]
 	add_child(_mesh_root)
+	if enemy_id == "hover_drone":
+		var jet := CPUParticles3D.new()
+		jet.emitting = true
+		jet.amount = 10
+		jet.lifetime = 0.28
+		var jqm := QuadMesh.new()
+		jqm.size = Vector2(0.24, 0.24)
+		var jmat := StandardMaterial3D.new()
+		jmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		jmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		jmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		jmat.albedo_texture = AssetLibrary.get_tex("res://assets/textures/vfx_glow.png")
+		jmat.albedo_color = Color(0.25, 0.90, 1.0, 0.85)
+		jmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+		jmat.billboard_keep_scale = true
+		jqm.material = jmat
+		jet.mesh = jqm
+		jet.position = Vector3(0.0, 0.35, 0.0)
+		jet.direction = Vector3(0, -1, 0)
+		jet.spread = 22.0
+		jet.initial_velocity_min = 2.5
+		jet.initial_velocity_max = 4.5
+		jet.gravity = Vector3.ZERO
+		_mesh_root.add_child(jet)
 	AssetLibrary.play_best_anim(_anim, ["sentinel", "idle"])
 
 	_build_overhead_bar(model_h, sc)
@@ -476,6 +509,7 @@ func take_damage(amount: float, attacker: Node = null, is_crit: bool = false) ->
 		attacker.on_hit_enemy()
 	if is_crit:
 		SoundFX.play("crit", -5.0)
+		WorldEffects.spawn_crit_burst(get_parent(), global_position + Vector3(0.0, 1.65, 0.0))
 	else:
 		SoundFX.play("hit", -11.0)
 	WorldEffects.spawn_damage_number(get_parent(), global_position, int(round(amount)), is_crit or amount >= 45.0, false)
@@ -483,6 +517,11 @@ func take_damage(amount: float, attacker: Node = null, is_crit: bool = false) ->
 	_hp_bar_root.visible = not is_boss
 	var ratio := clampf(hp / max_hp, 0.0, 1.0)
 	_hp_fill.scale.x = max(0.02, ratio)
+
+	var flash_col := Color(1.0, 0.84, 0.22) if is_crit else Color(1.0, 0.96, 0.92)
+	_set_hit_flash(1.0, flash_col)
+	var ftw := create_tween()
+	ftw.tween_method(_set_hit_flash.bind(flash_col), 1.0, 0.0, 0.18).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 	if is_instance_valid(_mesh_root):
 		_mesh_root.scale = Vector3.ONE * 1.08
@@ -495,6 +534,23 @@ func take_damage(amount: float, attacker: Node = null, is_crit: bool = false) ->
 
 	if hp <= 0.0:
 		_die()
+
+func _set_hit_flash(val: float, flash_col: Color) -> void:
+	var c := Vector3(flash_col.r, flash_col.g, flash_col.b)
+	for mi in _flash_meshes:
+		if not is_instance_valid(mi):
+			continue
+		if mi.material_override is ShaderMaterial:
+			var sm := mi.material_override as ShaderMaterial
+			sm.set_shader_parameter("hit_flash", val)
+			sm.set_shader_parameter("hit_flash_color", c)
+		var scount := mi.get_surface_override_material_count()
+		for i in range(scount):
+			var mat := mi.get_surface_override_material(i)
+			if mat is ShaderMaterial:
+				var sm2 := mat as ShaderMaterial
+				sm2.set_shader_parameter("hit_flash", val)
+				sm2.set_shader_parameter("hit_flash_color", c)
 
 func _die() -> void:
 	if is_dead:

@@ -32,13 +32,17 @@ static func make_stylized_material(
 	uv_scale: Vector2 = Vector2.ONE,
 	rim_str: float = 0.14,
 	emission_col: Color = Color.BLACK,
-	emission_en: float = 0.0
+	emission_en: float = 0.0,
+	rim_col: Color = Color(1.0, 0.96, 0.86),
+	spec_str: float = 0.0
 ) -> ShaderMaterial:
 	var smat := ShaderMaterial.new()
 	smat.shader = get_stylized_shader()
 	smat.set_shader_parameter("albedo_color", albedo_col)
 	smat.set_shader_parameter("uv_scale", uv_scale)
 	smat.set_shader_parameter("rim_strength", rim_str)
+	smat.set_shader_parameter("rim_color", Vector3(rim_col.r, rim_col.g, rim_col.b))
+	smat.set_shader_parameter("spec_strength", spec_str)
 	smat.set_shader_parameter("emission_color", Vector3(emission_col.r, emission_col.g, emission_col.b))
 	smat.set_shader_parameter("emission_energy", emission_en)
 	if tex != null:
@@ -99,7 +103,9 @@ static func spawn_character_model(
 	tint: Color = Color.WHITE,
 	tint_strength: float = 0.0,
 	hide_mesh_names: Array = [],
-	rim_strength: float = 0.22
+	rim_strength: float = 0.22,
+	rim_col: Color = Color(1.0, 0.96, 0.86),
+	spec_str: float = 0.0
 ) -> Dictionary:
 	var wrapper := Node3D.new()
 	var pivot := Node3D.new()
@@ -137,7 +143,7 @@ static func spawn_character_model(
 		else:
 			visible_meshes.append(mi)
 
-	_apply_stylized_materials(visible_meshes, palette_map, tint, tint_strength, rim_strength)
+	_apply_stylized_materials(visible_meshes, palette_map, tint, tint_strength, rim_strength, rim_col, spec_str)
 
 	var anim := _find_animation_player(inst)
 	if anim:
@@ -253,7 +259,9 @@ static func _apply_stylized_materials(
 	palette_map: Dictionary,
 	tint: Color,
 	tint_strength: float,
-	rim_strength: float
+	rim_strength: float,
+	rim_col: Color = Color(1.0, 0.96, 0.86),
+	spec_str: float = 0.0
 ) -> void:
 	for mi in meshes:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -322,7 +330,7 @@ static func _apply_stylized_materials(
 				if tint_strength > 0.01:
 					col = col.lerp(tint, tint_strength)
 
-			var smat := make_stylized_material(col, tex, Vector2.ONE, rim_strength, em_col, em_en)
+			var smat := make_stylized_material(col, tex, Vector2.ONE, rim_strength, em_col, em_en, rim_col, spec_str)
 			mi.set_surface_override_material(i, smat)
 
 static func _find_animation_player(node: Node) -> AnimationPlayer:

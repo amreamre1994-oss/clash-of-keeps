@@ -322,6 +322,44 @@ func _run_tests() -> void:
 	if tdlg.visible:
 		_fail("TalentsDialog failed to close")
 
+	# 10. Visual Upgrades 1+2+3 (Aether-02 Forge, BiomeAtmosphere, Player VFX, Enemy Crit Hit-Flash)
+	var forge_npc: Node = null
+	for n in world.get_tree().get_nodes_in_group("hub_npcs"):
+		if str(n.get("npc_role")) == "weapon_forge":
+			forge_npc = n
+			break
+	if forge_npc == null:
+		_fail("weapon_forge HubNPC not found")
+	else:
+		if forge_npc.find_child("HoloWeapon", true, false) == null:
+			_fail("weapon_forge HoloWeapon pedestal missing")
+		var fanim: AnimationPlayer = forge_npc.get("_anim") as AnimationPlayer
+		if fanim == null or not ("Sentinel" in fanim.get_animation_list()):
+			_fail("weapon_forge Aether-02 Sentinel animation missing")
+
+	var biome_atmo: Node = world.get("_biome_atmo") as Node
+	if biome_atmo == null:
+		_fail("BiomeAtmosphere missing from GameWorld")
+	else:
+		for zid in ["hub", "solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena"]:
+			biome_atmo.call("apply_zone_immediate", zid)
+		biome_atmo.call("trigger_wave_pulse")
+
+	var aim_core: Node = player.get("_aim_core") as Node
+	var wg_l: Node = player.get("_wing_glow_l") as Node
+	var wg_r: Node = player.get("_wing_glow_r") as Node
+	if aim_core == null or wg_l == null or wg_r == null:
+		_fail("Player combat VFX nodes (_aim_core / wing glows) missing")
+
+	var bot_script: GDScript = load("res://scripts/entities/enemy.gd") as GDScript
+	var dummy_bot: Node3D = bot_script.new() as Node3D
+	dummy_bot.call("setup", "scout_bot", Vector3(48.0, 0.0, 6.0))
+	world.add_child(dummy_bot)
+	await process_frame
+	dummy_bot.call("take_damage", 25.0, player, true)
+	await process_frame
+	dummy_bot.queue_free()
+
 	# Clean test save file & world tree
 	if FileAccess.file_exists(test_save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))

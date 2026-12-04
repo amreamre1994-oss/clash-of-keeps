@@ -14,6 +14,9 @@ var _inv_dlg: InventoryDialog
 var _talents_dlg: TalentsDialog
 var _menu_dlg: MenuDialog
 var _wave_mgr: WaveArenaManager
+var _world_env: WorldEnvironment
+var _sun_light: DirectionalLight3D
+var _biome_atmo: BiomeAtmosphere
 var _preview_cam_lock: bool = false
 
 func _enter_tree() -> void:
@@ -76,6 +79,7 @@ func _ready() -> void:
 	_spawn_player()
 	_spawn_camera()
 	_spawn_spawner()
+	_spawn_biome_atmosphere()
 	_setup_ui()
 
 	if "--capture-preview" in OS.get_cmdline_user_args():
@@ -83,6 +87,7 @@ func _ready() -> void:
 
 func _setup_lighting() -> void:
 	var we := WorldEnvironment.new()
+	_world_env = we
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
@@ -103,6 +108,7 @@ func _setup_lighting() -> void:
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
+	_sun_light = sun
 	sun.light_color = Color(1.0, 0.95, 0.86)
 	sun.light_energy = 1.0
 	sun.shadow_enabled = true
@@ -142,6 +148,17 @@ func _spawn_spawner() -> void:
 	add_child(spawner)
 	_wave_mgr = WaveArenaManager.new()
 	add_child(_wave_mgr)
+
+func _spawn_biome_atmosphere() -> void:
+	_biome_atmo = BiomeAtmosphere.new()
+	_biome_atmo.name = "BiomeAtmosphere"
+	_biome_atmo.setup(_world_env, _sun_light, _player)
+	add_child(_biome_atmo)
+	if is_instance_valid(_wave_mgr):
+		_wave_mgr.wave_state_changed.connect(func(active: bool, _w: int, remaining: int, _best: int):
+			if active and remaining > 0 and is_instance_valid(_biome_atmo):
+				_biome_atmo.trigger_wave_pulse()
+		)
 
 func _setup_ui() -> void:
 	_hud = GameHUD.new()
@@ -285,13 +302,14 @@ func _run_capture_preview() -> void:
 	await get_tree().process_frame
 	await get_tree().create_timer(0.45).timeout
 
-	# 1. Hub City Screenshot (Seraph-03 Hero 3/4 view, Commander Vanguard-07, Textured Fountain, Plaza Walls cleanly in frame)
+	# 1. Hub City Screenshot (Seraph-03 Hero 3/4 view, Commander Vanguard-07, Aether-02 Forge, Textured Fountain)
+	_biome_atmo.apply_zone_immediate("hub")
 	_player.global_position = Vector3(0.0, 0.0, 5.4)
 	_player.set_aim_input(false, Vector2.ZERO)
 	_player._facing_dir = Vector3(0.55, 0.0, 0.83).normalized()
 	_player._mesh_rig.rotation.y = atan2(-0.55, -0.83)
-	_camera.global_position = Vector3(0.0, 14.2, 19.6)
-	_camera.look_at(Vector3(0.0, 1.0, -0.6), Vector3.UP)
+	_camera.global_position = Vector3(0.0, 15.2, 21.8)
+	_camera.look_at(Vector3(0.0, 0.9, -0.5), Vector3.UP)
 	await get_tree().physics_frame
 	await get_tree().physics_frame
 	_hud._toast_panel.visible = false
@@ -300,6 +318,7 @@ func _run_capture_preview() -> void:
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_hub.png")
 
 	# 2. Solar Meadow Combat Screenshot (Seraph-03 firing, EnergyBarrel visible behind bots, Golden Crit! pop)
+	_biome_atmo.apply_zone_immediate("solar_meadow")
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var en := node as Node3D
 		if is_instance_valid(en) and not bool(en.get("is_boss")):
@@ -336,6 +355,7 @@ func _run_capture_preview() -> void:
 	_player.set_aim_input(false, Vector2.ZERO)
 
 	# 3. Atlas-09 Boss Arena Screenshot (Hero + Towering Textured Boss Atlas-09 centered cleanly below Boss HP bar)
+	_biome_atmo.apply_zone_immediate("solar_meadow")
 	_player.global_position = Vector3(69.2, 0.0, 2.8)
 	_camera.global_position = Vector3(72.6, 12.6, 13.8)
 	_camera.look_at(Vector3(73.2, 1.1, -0.8), Vector3.UP)
@@ -357,6 +377,7 @@ func _run_capture_preview() -> void:
 	_player.set_aim_input(false, Vector2.ZERO)
 
 	# 4. Weapon Forge UI Screenshot
+	_biome_atmo.apply_zone_immediate("hub")
 	_player.global_position = Vector3(9.4, 0.0, 4.6)
 	_camera.global_position = _player.global_position + CAM_OFFSET
 	_camera.look_at(_player.global_position + Vector3(0, 0.8, 0), Vector3.UP)
@@ -366,6 +387,7 @@ func _run_capture_preview() -> void:
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_forge.png")
 
 	# 5. South Endless Wave Arena Screenshot (Hero + Purple/Gold Rings + Active Wave 1 + HUD Wave Banner)
+	_biome_atmo.apply_zone_immediate("wave_arena")
 	_close_all_dialogs()
 	_player.global_position = Vector3(0.0, 0.0, 58.0)
 	_player.velocity = Vector3.ZERO
@@ -390,6 +412,7 @@ func _run_capture_preview() -> void:
 	_wave_mgr.end_wave_run("")
 
 	# 6. Hero Core Talents Tree UI Screenshot
+	_biome_atmo.apply_zone_immediate("hub")
 	var old_scrap: int = GameState.scrap
 	var old_pts: int = GameState.talent_points
 	var old_talents: Dictionary = GameState.talents.duplicate()

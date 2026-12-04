@@ -111,6 +111,42 @@ static func spawn_explosion(parent: Node, pos: Vector3, color: Color, scale_val:
 	glow_parts.scale_amount_max = 1.05
 	fx.add_child(glow_parts)
 
+	# 6. Expanding 3D shockwave dome
+	var dome := MeshInstance3D.new()
+	var dm := SphereMesh.new()
+	dm.radius = 0.60 * scale_val
+	dm.height = 1.20 * scale_val
+	dome.mesh = dm
+	var dmat := StandardMaterial3D.new()
+	dmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	dmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	dmat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	dmat.albedo_color = Color(1.0, 0.65, 0.20, 0.46).lerp(color, 0.30)
+	dome.material_override = dmat
+	dome.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	fx.add_child(dome)
+
+	# 7. Dark metallic shrapnel chunks
+	var shrap := CPUParticles3D.new()
+	shrap.emitting = true
+	shrap.one_shot = true
+	shrap.explosiveness = 0.96
+	shrap.amount = int(clamp(8 * scale_val, 5, 14))
+	shrap.lifetime = 0.48
+	var sbm := BoxMesh.new()
+	sbm.size = Vector3(0.16 * scale_val, 0.08 * scale_val, 0.22 * scale_val)
+	sbm.material = _unlit_solid(Color(0.24, 0.28, 0.36), 1.0)
+	shrap.mesh = sbm
+	shrap.direction = Vector3(0, 1.0, 0)
+	shrap.spread = 85.0
+	shrap.initial_velocity_min = 5.0 * scale_val
+	shrap.initial_velocity_max = 10.5 * scale_val
+	shrap.angular_velocity_min = -320.0
+	shrap.angular_velocity_max = 320.0
+	shrap.gravity = Vector3(0, -18.0, 0)
+	fx.add_child(shrap)
+
 	var tw := fx.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(core, "scale", Vector3.ONE * 1.95, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
@@ -119,6 +155,8 @@ static func spawn_explosion(parent: Node, pos: Vector3, color: Color, scale_val:
 	tw.tween_property(hmat, "albedo_color:a", 0.0, 0.28)
 	tw.tween_property(ring, "scale", Vector3(2.3, 1.0, 2.3), 0.32).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	tw.tween_property(rm, "albedo_color:a", 0.0, 0.34)
+	tw.tween_property(dome, "scale", Vector3.ONE * 2.6, 0.28).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(dmat, "albedo_color:a", 0.0, 0.28)
 	tw.chain().tween_interval(0.35)
 	tw.chain().tween_callback(fx.queue_free)
 
@@ -149,6 +187,37 @@ static func spawn_hit_spark(parent: Node, pos: Vector3, color: Color) -> void:
 	var tw := fx.create_tween()
 	tw.tween_interval(0.28)
 	tw.tween_callback(fx.queue_free)
+
+static func spawn_crit_burst(parent: Node, pos: Vector3) -> void:
+	if not is_instance_valid(parent):
+		return
+	var fx := Node3D.new()
+	fx.position = pos
+	parent.add_child(fx)
+
+	var star_col := Color(1.0, 0.88, 0.22)
+	var smat := _unlit_solid(Color(1.0, 0.96, 0.65), 0.95)
+	for ang in [45.0, -45.0]:
+		var arm := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(1.55, 0.14, 0.14)
+		arm.mesh = bm
+		arm.material_override = smat
+		arm.rotation_degrees.z = ang
+		arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		fx.add_child(arm)
+
+	var ring := AssetLibrary.make_textured_ring(0.75, star_col, 0.92)
+	ring.rotation_degrees.x = 20.0
+	fx.add_child(ring)
+	var rmat := ring.material_override as StandardMaterial3D
+
+	var tw := fx.create_tween()
+	tw.set_parallel(true)
+	tw.tween_property(fx, "scale", Vector3.ONE * 1.85, 0.22).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	tw.tween_property(smat, "albedo_color:a", 0.0, 0.22)
+	tw.tween_property(rmat, "albedo_color:a", 0.0, 0.24)
+	tw.chain().tween_callback(fx.queue_free)
 
 static func spawn_muzzle_flash(parent: Node, pos: Vector3, color: Color) -> void:
 	if not is_instance_valid(parent):

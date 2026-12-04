@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://cr12xpuso2s26"
-path.s3tc="res://.godot/imported/npc_forge_knight_texture.png-017e7efd57603df21b39b342dca47e93.s3tc.ctex"
-path.etc2="res://.godot/imported/npc_forge_knight_texture.png-017e7efd57603df21b39b342dca47e93.etc2.ctex"
+uid="uid://b3552lprgped3"
+path.s3tc="res://.godot/imported/npc_forge_aether_Aether_ORM.png-9ceb08d242a8cf5533f6f31d87d257cc.s3tc.ctex"
+path.etc2="res://.godot/imported/npc_forge_aether_Aether_ORM.png-9ceb08d242a8cf5533f6f31d87d257cc.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "af4707185c3e9844f7ed166c1a2e24f8"
+"md5": "a87e748047fbcc8aab6c81db6debc854"
 }
 
 [deps]
 
-source_file="res://assets/models/characters/npc_forge_knight_texture.png"
-dest_files=["res://.godot/imported/npc_forge_knight_texture.png-017e7efd57603df21b39b342dca47e93.s3tc.ctex", "res://.godot/imported/npc_forge_knight_texture.png-017e7efd57603df21b39b342dca47e93.etc2.ctex"]
+source_file="res://assets/models/characters/npc_forge_aether_Aether_ORM.png"
+dest_files=["res://.godot/imported/npc_forge_aether_Aether_ORM.png-9ceb08d242a8cf5533f6f31d87d257cc.s3tc.ctex", "res://.godot/imported/npc_forge_aether_Aether_ORM.png-9ceb08d242a8cf5533f6f31d87d257cc.etc2.ctex"]
 
 [params]
 

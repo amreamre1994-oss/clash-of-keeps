@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cn1skppmkfjqc"
-path="res://.godot/imported/npc_forge.glb-22eea2894a79e40b11d76241933ae9a8.scn"
+uid="uid://bgc77gdnxj65u"
+path="res://.godot/imported/npc_forge_aether.glb-5f4cb5be4f383315466ed161a4901fc7.scn"
 
 [deps]
 
-source_file="res://assets/models/characters/npc_forge.glb"
-dest_files=["res://.godot/imported/npc_forge.glb-22eea2894a79e40b11d76241933ae9a8.scn"]
+source_file="res://assets/models/characters/npc_forge_aether.glb"
+dest_files=["res://.godot/imported/npc_forge_aether.glb-5f4cb5be4f383315466ed161a4901fc7.scn"]
 
 [params]
 

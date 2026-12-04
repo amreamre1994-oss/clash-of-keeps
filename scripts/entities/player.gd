@@ -34,9 +34,13 @@ var _weapon_mount: Node3D
 var _anim: AnimationPlayer
 var _hero_meshes: Array[MeshInstance3D] = []
 var _aim_line: MeshInstance3D
+var _aim_core: MeshInstance3D
 var _target_ring: MeshInstance3D
 var _quest_arrow: Node3D
 var _foot_ring: MeshInstance3D
+var _wing_glow_l: Sprite3D
+var _wing_glow_r: Sprite3D
+var _vfx_t: float = 0.0
 
 var _fire_cd: float = 0.0
 var _dash_time: float = 0.0
@@ -79,6 +83,31 @@ func _ready() -> void:
 	_hero_meshes = loaded["meshes"]
 	add_child(_mesh_rig)
 
+	var gtex := AssetLibrary.get_tex("res://assets/textures/vfx_glow.png")
+	for side in [-1.0, 1.0]:
+		var sp := Sprite3D.new()
+		sp.texture = gtex
+		sp.pixel_size = 0.0115
+		sp.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		sp.modulate = Color(0.25, 0.90, 1.0, 0.78)
+		var smat := StandardMaterial3D.new()
+		smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		smat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		smat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+		smat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+		smat.vertex_color_use_as_albedo = true
+		smat.albedo_texture = gtex
+		smat.albedo_color = Color.WHITE
+		sp.material_override = smat
+		sp.position = Vector3(side * 0.68, 1.54, 0.40)
+		sp.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_mesh_rig.add_child(sp)
+		if side < 0.0:
+			_wing_glow_l = sp
+		else:
+			_wing_glow_r = sp
+
 	_weapon_mount = Node3D.new()
 	_weapon_mount.name = "WeaponMount"
 	_weapon_mount.position = Vector3(0.32, 0.68, -1.18)
@@ -97,10 +126,10 @@ func _build_ground_indicators() -> void:
 	_foot_ring.position = Vector3(0, 0.06, 0)
 	add_child(_foot_ring)
 
-	# Aim line indicator
+	# Dual-layer laser aim sight (outer color sheath + bright core)
 	_aim_line = MeshInstance3D.new()
 	var am := BoxMesh.new()
-	am.size = Vector3(0.18, 0.03, 7.5)
+	am.size = Vector3(0.24, 0.03, 7.5)
 	_aim_line.mesh = am
 	var amat := StandardMaterial3D.new()
 	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -112,11 +141,51 @@ func _build_ground_indicators() -> void:
 	_aim_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_aim_line)
 
-	# Hollow Target lock ring (world space)
+	_aim_core = MeshInstance3D.new()
+	var acm := BoxMesh.new()
+	acm.size = Vector3(0.07, 0.04, 7.5)
+	_aim_core.mesh = acm
+	var acmat := StandardMaterial3D.new()
+	acmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	acmat.albedo_color = Color(1.0, 0.98, 0.90, 0.92)
+	acmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	acmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	_aim_core.material_override = acmat
+	_aim_core.position = Vector3(0.0, 0.01, 0.0)
+	_aim_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_aim_line.add_child(_aim_core)
+
+	# Hollow Target lock ring + 4 rotating lock-on corner brackets (world space)
 	_target_ring = AssetLibrary.make_textured_ring(1.65, Color(1.0, 0.32, 0.22), 0.90)
 	_target_ring.visible = false
 	_target_ring.top_level = true
 	add_child(_target_ring)
+
+	var bmat := StandardMaterial3D.new()
+	bmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bmat.albedo_color = Color(1.0, 0.80, 0.24, 0.94)
+	bmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	bmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	for corner in [Vector2(1.0, 1.0), Vector2(-1.0, 1.0), Vector2(-1.0, -1.0), Vector2(1.0, -1.0)]:
+		var cp := Node3D.new()
+		cp.position = Vector3(corner.x * 1.66, 0.03, corner.y * 1.66)
+		_target_ring.add_child(cp)
+		var arm_x := MeshInstance3D.new()
+		var bx := BoxMesh.new()
+		bx.size = Vector3(0.46, 0.04, 0.09)
+		arm_x.mesh = bx
+		arm_x.position = Vector3(-corner.x * 0.20, 0.0, 0.0)
+		arm_x.material_override = bmat
+		arm_x.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cp.add_child(arm_x)
+		var arm_z := MeshInstance3D.new()
+		var bz := BoxMesh.new()
+		bz.size = Vector3(0.09, 0.04, 0.46)
+		arm_z.mesh = bz
+		arm_z.position = Vector3(0.0, 0.0, -corner.y * 0.20)
+		arm_z.material_override = bmat
+		arm_z.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cp.add_child(arm_z)
 
 	# 3D Golden Quest Guide Arrow orbiting player
 	_quest_arrow = Node3D.new()
@@ -138,6 +207,11 @@ func _refresh_weapon_visual() -> void:
 	var w_lvl := int(wstats.get("weapon_level", 1))
 	if is_instance_valid(_foot_ring) and _foot_ring.material_override is StandardMaterial3D:
 		(_foot_ring.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.85)
+	if is_instance_valid(_aim_line) and _aim_line.material_override is StandardMaterial3D:
+		(_aim_line.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.55)
+	for wg in [_wing_glow_l, _wing_glow_r]:
+		if is_instance_valid(wg):
+			wg.modulate = Color(col.r, col.g, col.b, 0.72)
 
 	if is_instance_valid(_weapon_mount):
 		for ch in _weapon_mount.get_children():
@@ -221,6 +295,13 @@ func _physics_process(delta: float) -> void:
 	camera_shake = max(0.0, camera_shake - delta * 1.8)
 	var nova_chg_mult := float(GameState.call("get_nova_charge_multiplier")) if GameState.has_method("get_nova_charge_multiplier") else 1.0
 	special_charge = min(100.0, special_charge + delta * 3.0 * nova_chg_mult)
+
+	_vfx_t += delta
+	var w_pulse := 1.0 + sin(_vfx_t * 6.0) * 0.14
+	if is_instance_valid(_wing_glow_l):
+		_wing_glow_l.scale = Vector3.ONE * w_pulse
+	if is_instance_valid(_wing_glow_r):
+		_wing_glow_r.scale = Vector3.ONE * w_pulse
 
 	_recoil_z = lerpf(_recoil_z, 0.0, minf(1.0, delta * 14.0))
 	if is_instance_valid(_weapon_mount):
