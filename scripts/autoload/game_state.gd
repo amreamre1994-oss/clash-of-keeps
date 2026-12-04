@@ -8,6 +8,7 @@ signal level_up(new_level: int)
 signal toast_message(text: String, color: Color)
 
 const SAVE_PATH := "user://mecha_haven_save.json"
+const VAULT_REQUIRED_BOSSES := ["boss_sentinel", "boss_stalker", "boss_overlord"]
 
 var level: int = 1
 var xp: int = 0
@@ -20,6 +21,7 @@ var equipped_weapon_id: String = "plasma_pistol"
 var active_quest_id: String = "q1_scouts"
 var quest_progress: Dictionary = {"kill:scout_bot": 0}
 var completed_quests: Array = []
+var defeated_bosses: Array = []
 var total_kills: int = 0
 var sfx_enabled: bool = true
 var music_enabled: bool = true
@@ -30,6 +32,28 @@ var talent_points: int = 0
 
 func _ready() -> void:
 	load_game()
+
+func get_vault_seal_count() -> int:
+	var c := 0
+	for bid in VAULT_REQUIRED_BOSSES:
+		if bid in defeated_bosses:
+			c += 1
+	return c
+
+func is_vault_unlocked() -> bool:
+	return get_vault_seal_count() >= VAULT_REQUIRED_BOSSES.size()
+
+func get_missing_vault_boss_names() -> Array[String]:
+	var names: Array[String] = []
+	var labels := {
+		"boss_sentinel": "الحارس الحديدي",
+		"boss_stalker": "مخلب البلازما",
+		"boss_overlord": "الإمبراطور X-9"
+	}
+	for bid in VAULT_REQUIRED_BOSSES:
+		if not (bid in defeated_bosses):
+			names.append(labels.get(bid, bid))
+	return names
 
 func get_xp_to_next() -> int:
 	return GameData.xp_required_for_level(level)
@@ -93,6 +117,16 @@ func add_material(material_id: String, count: int = 1) -> void:
 
 func record_enemy_kill(enemy_id: String) -> void:
 	total_kills += 1
+	var einfo: Dictionary = GameData.ENEMIES.get(enemy_id, {})
+	if bool(einfo.get("is_boss", false)):
+		var was_unlocked := is_vault_unlocked()
+		if not (enemy_id in defeated_bosses):
+			defeated_bosses.append(enemy_id)
+		if not was_unlocked and is_vault_unlocked():
+			SoundFX.play("level_up")
+			toast_message.emit("تم فك أختام الخزنة القديمة! البوابة الذهبية مفتوحة شمال شرق المدينة!", Color(1.0, 0.86, 0.22))
+		elif enemy_id == "boss_archon":
+			toast_message.emit("انتصار أسطوري! اصنع «منشور الإيجيس الخالد» عند الحداد طارق!", Color(1.0, 0.88, 0.24))
 	if active_quest_id != "":
 		var q: Dictionary = GameData.QUESTS.get(active_quest_id, {})
 		var changed := false
@@ -373,6 +407,7 @@ func save_game(path: String = SAVE_PATH) -> void:
 		"active_quest_id": active_quest_id,
 		"quest_progress": quest_progress,
 		"completed_quests": completed_quests,
+		"defeated_bosses": defeated_bosses,
 		"total_kills": total_kills,
 		"sfx_enabled": sfx_enabled,
 		"music_enabled": music_enabled,
@@ -414,6 +449,17 @@ func load_game(path: String = SAVE_PATH) -> void:
 	active_quest_id = str(parsed.get("active_quest_id", ""))
 	quest_progress = parsed.get("quest_progress", {}).duplicate()
 	completed_quests = parsed.get("completed_quests", []).duplicate()
+	defeated_bosses = parsed.get("defeated_bosses", []).duplicate()
+	var legacy_boss_map := {
+		"boss_sentinel": ["q3_boss_sentinel", "sentinel_gear"],
+		"boss_stalker": ["q6_boss_stalker", "plasma_core"],
+		"boss_overlord": ["q8_boss_overlord", "overlord_heart"]
+	}
+	for bid in legacy_boss_map.keys():
+		if not (bid in defeated_bosses):
+			var info: Array = legacy_boss_map[bid]
+			if (info[0] in completed_quests) or int(materials.get(info[1], 0)) > 0:
+				defeated_bosses.append(bid)
 	total_kills = int(parsed.get("total_kills", 0))
 	sfx_enabled = bool(parsed.get("sfx_enabled", true))
 	music_enabled = bool(parsed.get("music_enabled", true))
@@ -450,6 +496,7 @@ func reset_save(path: String = SAVE_PATH) -> void:
 	active_quest_id = "q1_scouts"
 	quest_progress = {"kill:scout_bot": 0}
 	completed_quests = []
+	defeated_bosses = []
 	total_kills = 0
 	sfx_enabled = true
 	music_enabled = true

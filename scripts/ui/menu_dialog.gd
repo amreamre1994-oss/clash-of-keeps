@@ -3,11 +3,13 @@ extends Control
 
 signal recall_hub_requested
 signal enter_wave_arena_requested
+signal enter_vault_requested
 signal check_ota_requested
 
 var _sfx_btn: Button
 var _music_btn: Button
 var _wave_btn: Button
+var _vault_btn: Button
 var _confirm_reset: bool = false
 var _reset_btn: Button
 
@@ -28,34 +30,41 @@ func _build_ui() -> void:
 	add_child(center)
 
 	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(490, 520)
+	panel.custom_minimum_size = Vector2(490, 565)
 	panel.add_theme_stylebox_override("panel", UIThemeHelper.panel_style(Color(0.07, 0.10, 0.16, 0.97), Color(0.32, 0.82, 1.0), 18, 3))
 	center.add_child(panel)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 10)
+	vbox.add_theme_constant_override("separation", 8)
 	panel.add_child(vbox)
 
-	vbox.add_child(UIThemeHelper.make_lbl("قائمة اللعبة والإعدادات", 26, Color(0.32, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER))
-	vbox.add_child(UIThemeHelper.make_lbl("مدينة الآليين — الإصدار %s (Godot 4.4.1)" % GameData.GAME_VERSION_LABEL, 15, Color(0.75, 0.84, 0.95), HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(UIThemeHelper.make_lbl("قائمة اللعبة والإعدادات", 25, Color(0.32, 0.92, 1.0), HORIZONTAL_ALIGNMENT_CENTER))
+	vbox.add_child(UIThemeHelper.make_lbl("مدينة الآليين — الإصدار %s (Godot 4.4.1)" % GameData.GAME_VERSION_LABEL, 14, Color(0.75, 0.84, 0.95), HORIZONTAL_ALIGNMENT_CENTER))
 
-	var resume_btn := UIThemeHelper.make_btn("استئناف اللعب", Color(0.14, 0.56, 0.30), Color(0.35, 1.0, 0.55), Vector2(410, 46), 19)
+	var resume_btn := UIThemeHelper.make_btn("استئناف اللعب", Color(0.14, 0.56, 0.30), Color(0.35, 1.0, 0.55), Vector2(410, 44), 18)
 	resume_btn.pressed.connect(close_dialog)
 	vbox.add_child(resume_btn)
 
-	var hub_btn := UIThemeHelper.make_btn("الانتقال السريع إلى مدينة الآليين", Color(0.16, 0.45, 0.78), Color(0.35, 0.88, 1.0), Vector2(410, 44), 18)
+	var hub_btn := UIThemeHelper.make_btn("الانتقال السريع إلى مدينة الآليين", Color(0.16, 0.45, 0.78), Color(0.35, 0.88, 1.0), Vector2(410, 42), 17)
 	hub_btn.pressed.connect(func():
 		close_dialog()
 		recall_hub_requested.emit()
 	)
 	vbox.add_child(hub_btn)
 
-	_wave_btn = UIThemeHelper.make_btn("حلبة الموجات اللانهائية (أفضل موجة: 0)", Color(0.42, 0.18, 0.62), Color(0.82, 0.45, 1.0), Vector2(410, 44), 18)
+	_wave_btn = UIThemeHelper.make_btn("حلبة الموجات اللانهائية (أفضل موجة: 0)", Color(0.42, 0.18, 0.62), Color(0.82, 0.45, 1.0), Vector2(410, 42), 17)
 	_wave_btn.pressed.connect(func():
 		close_dialog()
 		enter_wave_arena_requested.emit()
 	)
 	vbox.add_child(_wave_btn)
+
+	_vault_btn = UIThemeHelper.make_btn("الخزنة القديمة (أختام الزعماء: 0/3)", Color(0.45, 0.34, 0.12), Color(0.95, 0.76, 0.24), Vector2(410, 42), 17)
+	_vault_btn.pressed.connect(func():
+		close_dialog()
+		enter_vault_requested.emit()
+	)
+	vbox.add_child(_vault_btn)
 
 	_sfx_btn = UIThemeHelper.make_btn("المؤثرات الصوتية: مفعّلة", Color(0.24, 0.32, 0.46), Color(0.55, 0.72, 0.95), Vector2(410, 44), 18)
 	_sfx_btn.pressed.connect(func():
@@ -110,6 +119,14 @@ func _refresh_audio_labels() -> void:
 	_music_btn.text = "الموسيقى الخلفية: مفعّلة" if music_on else "الموسيقى الخلفية: صامت"
 	if is_instance_valid(_wave_btn):
 		_wave_btn.text = "حلبة الموجات اللانهائية (أفضل موجة: %d)" % int(GameState.get("best_wave"))
+	if is_instance_valid(_vault_btn):
+		var unlocked := GameState.has_method("is_vault_unlocked") and bool(GameState.call("is_vault_unlocked"))
+		var seals := int(GameState.call("get_vault_seal_count")) if GameState.has_method("get_vault_seal_count") else 0
+		_vault_btn.disabled = not unlocked
+		if unlocked:
+			_vault_btn.text = "الدخول إلى الخزنة القديمة!"
+		else:
+			_vault_btn.text = "الخزنة القديمة (أختام الزعماء: %d/3)" % seals
 
 func _on_reset_pressed() -> void:
 	if not _confirm_reset:

@@ -360,6 +360,64 @@ func _run_tests() -> void:
 	await process_frame
 	dummy_bot.queue_free()
 
+	# 11. Interactive Biome Hazards, Ancient Vault, Boss Archon-Omega & Aegis Prism
+	var hazards: Array = get_nodes_in_group("biome_hazards")
+	if hazards.size() < 14:
+		_fail("Expected >= 14 BiomeHazards across zones, found %d" % hazards.size())
+	var htypes: Dictionary = {}
+	for h in hazards:
+		htypes[str(h.get("hazard_type"))] = true
+	for req_ht in ["solar_heal_pad", "crystal_nova_spire", "reactor_lava_vent"]:
+		if not htypes.has(req_ht):
+			_fail("Missing BiomeHazard type %s" % req_ht)
+
+	var vportals: Array = get_nodes_in_group("vault_portals")
+	if vportals.size() != 2:
+		_fail("Expected 2 VaultPortals (Hub + Return), found %d" % vportals.size())
+
+	if game_data.get_zone_at_position(Vector3(64.0, 0.0, -64.0)) != "ancient_vault":
+		_fail("(64, 0, -64) should map to ancient_vault zone")
+	if biome_atmo != null:
+		biome_atmo.call("apply_zone_immediate", "ancient_vault")
+
+	if int(game_state.call("get_vault_seal_count")) != 1 or bool(game_state.call("is_vault_unlocked")):
+		_fail("Ancient Vault should have 1/3 seals (from boss_sentinel in Step 4) and remain locked")
+
+	game_state.record_enemy_kill("boss_stalker")
+	game_state.record_enemy_kill("boss_overlord")
+	if int(game_state.call("get_vault_seal_count")) != 3 or not bool(game_state.call("is_vault_unlocked")):
+		_fail("Ancient Vault should unlock after defeating the 3 bosses")
+
+	game_state.save_game(test_save)
+	game_state.defeated_bosses = []
+	game_state.load_game(test_save)
+	if not bool(game_state.call("is_vault_unlocked")):
+		_fail("Vault unlock state failed to persist across save/load")
+
+	var found_archon: bool = false
+	for en in get_nodes_in_group("enemies"):
+		if str(en.get("enemy_id")) == "boss_archon":
+			found_archon = true
+			break
+	if not found_archon:
+		_fail("boss_archon secret boss not spawned in world")
+
+	game_state.add_material("archon_sigil", 1)
+	game_state.add_scrap(2000)
+	if not game_state.unlock_weapon("aegis_prism"):
+		_fail("Failed to craft aegis_prism with archon_sigil + scrap")
+	game_state.equip_weapon("aegis_prism")
+	var aegis_stats: Dictionary = game_state.get_current_weapon_stats()
+	if not bool(aegis_stats.get("pierce", false)) or float(aegis_stats.get("aoe_radius", 0.0)) <= 0.0:
+		_fail("aegis_prism weapon stats missing pierce or AoE explosion")
+
+	world.call("_open_menu_dialog")
+	var mdlg: Control = world.get("_menu_dlg") as Control
+	var vbtn: Button = mdlg.get("_vault_btn") as Button
+	if vbtn == null or vbtn.disabled:
+		_fail("MenuDialog _vault_btn should be enabled once Vault is unlocked")
+	world.call("_close_all_dialogs")
+
 	# Clean test save file & world tree
 	if FileAccess.file_exists(test_save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))

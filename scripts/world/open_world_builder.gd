@@ -3,6 +3,8 @@ extends RefCounted
 
 const EnergyBarrelScript = preload("res://scripts/entities/destructible_barrel.gd")
 const TreasureChestScript = preload("res://scripts/entities/treasure_chest.gd")
+const BiomeHazardScript = preload("res://scripts/world/biome_hazard.gd")
+const VaultPortalScript = preload("res://scripts/world/vault_portal.gd")
 
 static func build_world(parent: Node3D) -> Dictionary:
 	var env_root := Node3D.new()
@@ -94,6 +96,10 @@ static func build_world(parent: Node3D) -> Dictionary:
 
 	_spawn_glowing_crystal(env_root, Vector3(16.5, 0, -13.5), Color(0.24, 0.90, 1.0), 1.2)
 	_spawn_glowing_crystal(env_root, Vector3(-16.5, 0, -13.5), Color(0.92, 0.32, 0.98), 1.2)
+
+	var hub_vault_portal := VaultPortalScript.new()
+	hub_vault_portal.setup(Vector3(11.2, 0.0, -9.6), Vector3(53.5, 0.0, -53.5), false, -38.0)
+	env_root.add_child(hub_vault_portal)
 
 	# 3. Solar Meadow (East x +28..+92) — Circular Sculpted Stone Boss Arena (+76, 0)
 	var boss1_plaza := MeshInstance3D.new()
@@ -279,6 +285,82 @@ static func build_world(parent: Node3D) -> Dictionary:
 		_add_cyl_collider(env_root, ap + Vector3(0, 1.8, 0), 0.95, 3.6)
 		if i % 3 == 0:
 			_spawn_glowing_crystal(env_root, ap + Vector3(-cos(ang) * 1.4, 0, -sin(ang) * 1.4), Color(0.78, 0.36, 1.0), 1.05)
+
+	# 5C. Ancient Vault Secret Boss Chamber (NE Quadrant Center: 64, 0, -64)
+	var vault_center := Vector3(64.0, 0.0, -64.0)
+	var vault_plaza := MeshInstance3D.new()
+	var v_cyl := CylinderMesh.new()
+	v_cyl.top_radius = 19.8
+	v_cyl.bottom_radius = 20.4
+	v_cyl.height = 0.16
+	v_cyl.radial_segments = 28
+	vault_plaza.mesh = v_cyl
+	vault_plaza.material_override = _textured_mat("res://assets/textures/ground_stone.png", 5.5, Color(0.42, 0.36, 0.52))
+	vault_plaza.position = vault_center
+	vault_plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	env_root.add_child(vault_plaza)
+
+	var vault_ring_outer := AssetLibrary.make_textured_ring(16.2, Color(1.0, 0.84, 0.22), 0.90)
+	vault_ring_outer.position = vault_center + Vector3(0.0, 0.09, 0.0)
+	env_root.add_child(vault_ring_outer)
+	var vault_ring_inner := AssetLibrary.make_textured_ring(10.5, Color(0.32, 0.92, 1.0), 0.78)
+	vault_ring_inner.position = vault_center + Vector3(0.0, 0.10, 0.0)
+	env_root.add_child(vault_ring_inner)
+	_add_ground_glow(env_root, vault_center, Color(1.0, 0.78, 0.20), 22.0)
+
+	var vault_lbl := Label3D.new()
+	vault_lbl.text = "الخزنة القديمة — معقل أركون-أوميغا"
+	vault_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	vault_lbl.font_size = 56
+	vault_lbl.pixel_size = 0.0075
+	vault_lbl.outline_size = 12
+	vault_lbl.modulate = Color(1.0, 0.86, 0.26)
+	vault_lbl.position = vault_center + Vector3(0.0, 4.8, -17.5)
+	env_root.add_child(vault_lbl)
+
+	for i in 16:
+		var vang := float(i) / 16.0 * TAU
+		var vp := vault_center + Vector3(cos(vang) * 20.2, 0.0, sin(vang) * 20.2)
+		var vrot := rad_to_deg(-vang + PI * 0.5)
+		if i % 2 == 0:
+			var vpil := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 4.6, 1.0, vrot, Color(1.0, 0.84, 0.34), 0.52)
+			vpil.position = vp
+			env_root.add_child(vpil)
+			_add_cyl_collider(env_root, vp + Vector3(0.0, 2.0, 0.0), 1.05, 4.0)
+		else:
+			var vwall := AssetLibrary.spawn_prop_exact("res://assets/models/arena/wall_half.glb", Vector3(2.3, 0.65, 1.25), vrot, Color(0.68, 0.58, 0.42), 0.55)
+			vwall.position = vp
+			env_root.add_child(vwall)
+			_add_cyl_collider(env_root, vp + Vector3(0.0, 1.2, 0.0), 1.75, 2.8)
+
+	for off in [Vector3(-12.0, 0.0, -12.0), Vector3(12.0, 0.0, -12.0), Vector3(12.0, 0.0, 12.0), Vector3(-15.5, 0.0, 4.0)]:
+		_spawn_glowing_crystal(env_root, vault_center + off, Color(1.0, 0.82, 0.22), 1.55)
+
+	var vault_return_portal := VaultPortalScript.new()
+	vault_return_portal.setup(Vector3(51.5, 0.0, -51.5), Vector3(0.0, 0.0, 10.0), true, 135.0)
+	env_root.add_child(vault_return_portal)
+
+	# 6C. Interactive Biome Hazards & Pylons
+	var hazard_specs := [
+		{"type": "solar_heal_pad", "pos": Vector3(46.0, 0.0, -14.0), "phase": 0.0},
+		{"type": "solar_heal_pad", "pos": Vector3(64.0, 0.0, 14.0), "phase": 0.0},
+		{"type": "solar_heal_pad", "pos": Vector3(64.0, 0.0, -14.0), "phase": 0.0},
+		{"type": "solar_heal_pad", "pos": Vector3(56.0, 0.0, -72.0), "phase": 0.0},
+		{"type": "crystal_nova_spire", "pos": Vector3(-18.0, 0.0, -48.0), "phase": 0.0},
+		{"type": "crystal_nova_spire", "pos": Vector3(18.0, 0.0, -48.0), "phase": 3.0},
+		{"type": "crystal_nova_spire", "pos": Vector3(-18.0, 0.0, -70.0), "phase": 6.0},
+		{"type": "crystal_nova_spire", "pos": Vector3(18.0, 0.0, -70.0), "phase": 1.5},
+		{"type": "crystal_nova_spire", "pos": Vector3(72.0, 0.0, -56.0), "phase": 4.5},
+		{"type": "reactor_lava_vent", "pos": Vector3(-42.0, 0.0, 0.0), "phase": 0.0},
+		{"type": "reactor_lava_vent", "pos": Vector3(-54.0, 0.0, -14.0), "phase": 2.2},
+		{"type": "reactor_lava_vent", "pos": Vector3(-54.0, 0.0, 14.0), "phase": 4.4},
+		{"type": "reactor_lava_vent", "pos": Vector3(-66.0, 0.0, -16.0), "phase": 1.2},
+		{"type": "reactor_lava_vent", "pos": Vector3(-66.0, 0.0, 16.0), "phase": 3.6}
+	]
+	for hs in hazard_specs:
+		var hz := BiomeHazardScript.new()
+		hz.setup(str(hs["type"]), hs["pos"], float(hs["phase"]))
+		env_root.add_child(hz)
 
 	# 6. Outer Perimeter Barriers & Ground Physics Floor
 	var bounds := [

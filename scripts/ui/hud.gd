@@ -145,6 +145,10 @@ class RadarOverlay extends Control:
 		draw_circle(c + Vector2(0, -60) * map_scale, 18.0, Color(0.95, 0.62, 0.22, 0.22))
 		draw_circle(c + Vector2(-60, 0) * map_scale, 18.0, Color(0.95, 0.28, 0.25, 0.22))
 		draw_circle(c + Vector2(0, 58) * map_scale, 16.0, Color(0.75, 0.32, 1.0, 0.24))
+		var vpt := c + Vector2(54, -54) * map_scale
+		var vault_open := GameState.has_method("is_vault_unlocked") and bool(GameState.call("is_vault_unlocked"))
+		draw_circle(vpt, 13.0, Color(1.0, 0.84, 0.22, 0.34 if vault_open else 0.16))
+		draw_arc(vpt, 13.0, 0.0, TAU, 18, Color(1.0, 0.86, 0.28, 0.88) if vault_open else Color(0.65, 0.56, 0.32, 0.42), 1.4)
 		# Hub safe circle
 		draw_arc(c, 26.0 * map_scale, 0.0, TAU, 24, Color(0.22, 0.88, 1.0, 0.75), 1.8)
 

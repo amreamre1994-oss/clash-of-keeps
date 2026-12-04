@@ -154,7 +154,8 @@ func _on_body_entered(body: Node3D) -> void:
 	if from_player and body.is_in_group("enemies"):
 		if aoe_radius > 0.0:
 			_trigger_aoe()
-			_expire()
+			if not pierce:
+				_expire()
 			return
 		if body.has_method("take_damage"):
 			body.take_damage(damage, source_node, is_crit)

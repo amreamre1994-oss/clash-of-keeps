@@ -61,6 +61,18 @@ const BIOME_PRESETS := {
 		"fog_density": 0.0015,
 		"particle_color": Color(0.86, 0.48, 1.0, 0.82),
 		"particle_dir": Vector3(0.0, 0.8, 0.0)
+	},
+	"ancient_vault": {
+		"sun_color": Color(1.0, 0.88, 0.58),
+		"sun_energy": 0.94,
+		"ambient_color": Color(0.76, 0.56, 0.22),
+		"ambient_energy": 0.07,
+		"sky_top": Color(0.10, 0.08, 0.22),
+		"sky_horizon": Color(0.56, 0.40, 0.18),
+		"fog_color": Color(0.36, 0.26, 0.16),
+		"fog_density": 0.0017,
+		"particle_color": Color(1.0, 0.86, 0.28, 0.86),
+		"particle_dir": Vector3(0.0, 0.72, 0.0)
 	}
 }
 

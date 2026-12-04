@@ -38,6 +38,7 @@ func _sync_ota_autoloads() -> void:
 		or not ("best_wave" in gs) \
 		or not ("talents" in gs) \
 		or not gs.has_method("upgrade_talent") \
+		or not gs.has_method("is_vault_unlocked") \
 		or not gs.has_method("record_wave_cleared") \
 		or not sfx.has_method("set_music_state")
 	if not needs_sync:
@@ -196,6 +197,7 @@ func _setup_ui() -> void:
 	_menu_dlg = MenuDialog.new()
 	_menu_dlg.recall_hub_requested.connect(_recall_to_hub)
 	_menu_dlg.enter_wave_arena_requested.connect(_enter_wave_arena)
+	_menu_dlg.enter_vault_requested.connect(_enter_ancient_vault)
 	_menu_dlg.check_ota_requested.connect(func():
 		get_tree().change_scene_to_file("res://scenes/boot/ota_loader.tscn")
 	)
@@ -223,7 +225,7 @@ func _process(delta: float) -> void:
 	if is_instance_valid(_player) and SoundFX.has_method("set_music_state"):
 		var boss_up := is_instance_valid(_hud) and is_instance_valid(_hud._boss_panel) and _hud._boss_panel.visible
 		var wave_up := is_instance_valid(_wave_mgr) and _wave_mgr.wave_active
-		if boss_up or wave_up:
+		if boss_up or wave_up or _player.current_zone == "ancient_vault":
 			SoundFX.set_music_state("boss")
 		elif _player.current_zone == "hub":
 			SoundFX.set_music_state("hub")
@@ -293,6 +295,20 @@ func _enter_wave_arena() -> void:
 		_player.velocity = Vector3.ZERO
 		WorldEffects.spawn_nova_ring(self, _player.global_position, 3.6, Color(0.75, 0.32, 1.0))
 		GameState.toast_message.emit("وصلت إلى بوابة حلبة الموجات اللانهائية!", Color(0.84, 0.52, 1.0))
+
+func _enter_ancient_vault() -> void:
+	if GameState.has_method("is_vault_unlocked") and not bool(GameState.call("is_vault_unlocked")):
+		GameState.toast_message.emit("اهزم الزعماء الثلاثة لفتح الخزنة القديمة!", Color(1.0, 0.65, 0.24))
+		return
+	if is_instance_valid(_wave_mgr) and _wave_mgr.wave_active:
+		_wave_mgr.end_wave_run("")
+	if is_instance_valid(_player):
+		get_tree().call_group("vault_portals", "set_teleport_cooldown", 2.0)
+		_player.global_position = Vector3(53.5, 0.0, -53.5)
+		_player.velocity = Vector3.ZERO
+		WorldEffects.spawn_nova_ring(self, _player.global_position, 3.8, Color(1.0, 0.86, 0.22))
+		SoundFX.play("level_up")
+		GameState.toast_message.emit("دخلت الخزنة القديمة — استعد لمواجهة أركون-أوميغا!", Color(1.0, 0.86, 0.22))
 
 func on_player_defeated() -> void:
 	if is_instance_valid(_wave_mgr) and _wave_mgr.wave_active:
@@ -433,6 +449,68 @@ func _run_capture_preview() -> void:
 	GameState.talent_points = old_pts
 	GameState.talents = old_talents
 	GameState.max_hp = GameState.get_computed_max_hp()
+	GameState.stats_changed.emit()
+
+	# 7. Interactive Biome Hazards Screenshot (Crimson Reactor Erupting Lava Vent + Heavy Gunner)
+	_biome_atmo.apply_zone_immediate("crimson_reactor")
+	_player.global_position = Vector3(-49.5, 0.0, -9.5)
+	_player.velocity = Vector3.ZERO
+	_camera.global_position = Vector3(-47.5, 11.2, -0.5)
+	_camera.look_at(Vector3(-52.8, 1.2, -13.5), Vector3.UP)
+	for hz in get_tree().get_nodes_in_group("biome_hazards"):
+		var hz_n := hz as Node3D
+		if is_instance_valid(hz_n) and hz_n.global_position.distance_to(Vector3(-54.0, 0.0, -14.0)) < 3.0:
+			hz_n.call("force_active_preview")
+	var hg_bot := EnemyBot.new()
+	hg_bot.setup("heavy_gunner", Vector3(-55.8, 0.0, -16.2))
+	add_child(hg_bot)
+	await get_tree().physics_frame
+	var dhg := _player.global_position - hg_bot.global_position
+	hg_bot._mesh_root.rotation.y = atan2(-dhg.x, -dhg.z)
+	_player.set_aim_input(true, Vector2(-0.62, -0.78).normalized())
+	_player._fire_cd = 0.0
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	_hud._toast_panel.visible = false
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_biome_hazards.png")
+	_player.set_aim_input(false, Vector2.ZERO)
+
+	# 8. Ancient Vault & Secret Boss Archon-Omega + Aegis Prism Screenshot
+	_biome_atmo.apply_zone_immediate("ancient_vault")
+	var old_owned: Dictionary = GameState.owned_weapons.duplicate()
+	var old_equipped: String = GameState.equipped_weapon_id
+	var old_bosses: Array = GameState.defeated_bosses.duplicate()
+	GameState.defeated_bosses = ["boss_sentinel", "boss_stalker", "boss_overlord"]
+	GameState.owned_weapons["aegis_prism"] = 1
+	GameState.equip_weapon("aegis_prism")
+	GameState.stats_changed.emit()
+
+	_player.global_position = Vector3(56.8, 0.0, -56.8)
+	_player.velocity = Vector3.ZERO
+	_camera.global_position = Vector3(52.2, 14.2, -43.0)
+	_camera.look_at(Vector3(62.2, 1.1, -60.2), Vector3.UP)
+	await get_tree().physics_frame
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var arch := node as Node3D
+		if is_instance_valid(arch) and str(arch.get("enemy_id")) == "boss_archon":
+			var da := _player.global_position - arch.global_position
+			arch._mesh_root.rotation.y = atan2(-da.x, -da.z)
+			arch.call("take_damage", 65.0, _player, true)
+	_player.set_aim_input(true, Vector2(0.707, -0.707))
+	_player._fire_cd = 0.0
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	_hud._toast_panel.visible = false
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_ancient_vault.png")
+	_player.set_aim_input(false, Vector2.ZERO)
+
+	GameState.owned_weapons = old_owned
+	GameState.equip_weapon(old_equipped)
+	GameState.defeated_bosses = old_bosses
 	GameState.stats_changed.emit()
 
 	get_tree().quit(0)

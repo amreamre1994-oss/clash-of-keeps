@@ -125,6 +125,15 @@ const ENEMY_MODEL_CONFIG := {
 		"tint": Color.WHITE,
 		"str": 0.0,
 		"palette": {}
+	},
+	"boss_archon": {
+		"path": "res://assets/models/characters/hero_seraph.glb",
+		"scale": Vector3(0.26, 0.26, 0.26),
+		"bar_h": 5.45,
+		"coll_r": 1.45,
+		"tint": Color(1.0, 0.74, 0.18),
+		"str": 0.58,
+		"palette": {}
 	}
 }
 
@@ -160,6 +169,7 @@ var _charge_windup: float = 0.0
 var _charge_burst: float = 0.0
 var _charge_dir: Vector3 = Vector3.FORWARD
 var _boss_pattern: int = 0
+var _archon_enraged: bool = false
 var _bob_t: float = 0.0
 var _attack_anim_timer: float = 0.0
 var _flash_meshes: Array[MeshInstance3D] = []
@@ -199,7 +209,11 @@ func _ready() -> void:
 	add_child(cs)
 
 	AssetLibrary.add_contact_shadow(self, 1.35 * sc)
-	if is_boss:
+	if enemy_id == "boss_archon":
+		var arch_aura := AssetLibrary.make_textured_ring(2.25, Color(1.0, 0.84, 0.20), 0.88)
+		arch_aura.position = Vector3(0, 0.06, 0)
+		add_child(arch_aura)
+	elif is_boss:
 		var aura := AssetLibrary.make_textured_ring(2.75, enemy_color, 0.82)
 		aura.position = Vector3(0, 0.06, 0)
 		add_child(aura)
@@ -208,9 +222,9 @@ func _ready() -> void:
 		charge_aura.position = Vector3(0, 0.06, 0)
 		add_child(charge_aura)
 
-	var rim_v := 0.28 if is_boss else 0.45
-	var rim_c := Color(1.0, 0.96, 0.86) if is_boss else enemy_color.lightened(0.35)
-	var spec_v := 0.26 if is_boss else 0.46
+	var rim_v := 0.55 if enemy_id == "boss_archon" else (0.28 if is_boss else 0.45)
+	var rim_c := Color(1.0, 0.86, 0.24) if enemy_id == "boss_archon" else (Color(1.0, 0.96, 0.86) if is_boss else enemy_color.lightened(0.35))
+	var spec_v := 0.50 if enemy_id == "boss_archon" else (0.26 if is_boss else 0.46)
 	var loaded := AssetLibrary.spawn_character_model(
 		cfg["path"],
 		cfg["scale"],
@@ -407,6 +421,34 @@ func _physics_process(delta: float) -> void:
 					_charge_dir = dir_to_player
 					_cd_timer = fire_cd
 
+		"boss_archon":
+			if not _archon_enraged and hp <= max_hp * 0.5:
+				_archon_enraged = true
+				speed = 5.4
+				fire_cd = 0.65
+				WorldEffects.spawn_nova_ring(get_parent(), global_position, 7.5, Color(1.0, 0.86, 0.22))
+				SoundFX.play("level_up")
+				GameState.toast_message.emit("أركون-أوميغا يدخل طور الغضب الذهبي!", Color(1.0, 0.84, 0.20))
+			if _charge_windup > 0.0:
+				velocity = Vector3.ZERO
+				_charge_windup -= delta
+				_slam_ring.visible = true
+				if _charge_windup <= 0.0:
+					_slam_ring.visible = false
+					WorldEffects.spawn_nova_ring(get_parent(), global_position, 6.2, enemy_color)
+					SoundFX.play("explosion", -6.0)
+					if dist_to_player <= 6.2 and player.has_method("take_damage"):
+						player.take_damage(damage * 1.45)
+			else:
+				if dist_to_player > 7.5:
+					velocity = dir_to_player * speed
+				else:
+					var strafe := Vector3(-dir_to_player.z, 0.0, dir_to_player.x)
+					velocity = strafe * (speed * 0.72)
+				if _cd_timer <= 0.0 and dist_to_player <= attack_range:
+					_cd_timer = fire_cd
+					_execute_archon_pattern(dir_to_player, dist_to_player)
+
 		"boss":
 			if _charge_windup > 0.0:
 				velocity = Vector3.ZERO
@@ -474,6 +516,31 @@ func _execute_boss_pattern(dir: Vector3, dist_to_player: float) -> void:
 			else:
 				for off in [-0.12, 0.12]:
 					_fire_shot(dir.rotated(Vector3.UP, off), 22.0, false)
+
+func _execute_archon_pattern(dir: Vector3, dist_to_player: float) -> void:
+	_boss_pattern = (_boss_pattern + 1) % 4
+	_attack_anim_timer = 0.45
+	match _boss_pattern:
+		0:
+			for off in [-0.36, -0.18, 0.0, 0.18, 0.36]:
+				_fire_shot(dir.rotated(Vector3.UP, off), 21.5, true)
+		1:
+			for i in 12:
+				var ang := float(i) / 12.0 * TAU + _bob_t * 0.65
+				_fire_shot(Vector3(cos(ang), 0.0, sin(ang)), 16.5, false)
+		2:
+			if dist_to_player < 11.0:
+				_charge_windup = 0.65
+				if is_instance_valid(_slam_ring):
+					_slam_ring.scale = Vector3.ONE * 1.15
+			else:
+				for off in [-0.10, 0.0, 0.10]:
+					_fire_shot(dir.rotated(Vector3.UP, off), 24.0, false)
+		3:
+			var count := 8 if _archon_enraged else 4
+			for i in count:
+				var ang := float(i) / float(count) * TAU + (0.0 if _archon_enraged else _bob_t * 0.35)
+				_fire_shot(Vector3(cos(ang), 0.0, sin(ang)), 18.0, false)
 
 func _fire_shot(dir: Vector3, spd: float, is_pierce: bool) -> void:
 	_attack_anim_timer = 0.35

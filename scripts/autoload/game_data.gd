@@ -3,7 +3,7 @@ extends Node
 const GAME_VERSION_INT := 5
 const GAME_VERSION_LABEL := "1.3.0"
 
-const ZONE_ORDER := ["hub", "solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena"]
+const ZONE_ORDER := ["hub", "solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena", "ancient_vault"]
 
 const ZONES := {
 	"hub": {
@@ -59,6 +59,17 @@ const ZONES := {
 		"min": Vector2(-24.0, 30.0),
 		"max": Vector2(24.0, 86.0),
 		"color": Color(0.75, 0.32, 1.0)
+	},
+	"ancient_vault": {
+		"id": "ancient_vault",
+		"name_ar": "الخزنة القديمة",
+		"subtitle_ar": "المستوى 7 — معقل الزعيم الأسطوري",
+		"rec_level": 7,
+		"center": Vector3(64.0, 0.0, -64.0),
+		"boss_pos": Vector3(64.0, 0.0, -64.0),
+		"min": Vector2(44.0, -88.0),
+		"max": Vector2(88.0, -44.0),
+		"color": Color(1.0, 0.84, 0.22)
 	}
 }
 
@@ -67,7 +78,8 @@ const MATERIAL_ORDER := [
 	"crystal_shard",
 	"sentinel_gear",
 	"plasma_core",
-	"overlord_heart"
+	"overlord_heart",
+	"archon_sigil"
 ]
 
 const MATERIALS := {
@@ -105,6 +117,13 @@ const MATERIALS := {
 		"desc_ar": "أقوى نواة آلية تسقط من الإمبراطور الآلي X-9",
 		"color": Color(1.0, 0.24, 0.22),
 		"is_relic": true
+	},
+	"archon_sigil": {
+		"id": "archon_sigil",
+		"name_ar": "ختم أركون الخالد",
+		"desc_ar": "ختم أسطوري يسقط عند هزيمة الحارس أركون-أوميغا في الخزنة القديمة",
+		"color": Color(1.0, 0.86, 0.22),
+		"is_relic": true
 	}
 }
 
@@ -113,7 +132,8 @@ const WEAPON_ORDER := [
 	"twin_pulse",
 	"laser_rifle",
 	"arc_cannon",
-	"hypernova_cannon"
+	"hypernova_cannon",
+	"aegis_prism"
 ]
 
 const WEAPONS := {
@@ -220,6 +240,27 @@ const WEAPONS := {
 		"unlock_scrap": 1000,
 		"unlock_materials": {"overlord_heart": 1},
 		"upgrade_base_scrap": 160,
+		"max_level": 10
+	},
+	"aegis_prism": {
+		"id": "aegis_prism",
+		"name_ar": "منشور الإيجيس الخالد",
+		"desc_ar": "سلاح الخزنة الأسطوري: يطلق 3 حزم ليزر ذهبية خارقة تنفجر عند كل إصابة",
+		"trait_ar": "3 حزم خارقة + انفجار",
+		"damage": 58.0,
+		"cooldown": 0.34,
+		"range": 20.0,
+		"proj_speed": 36.0,
+		"proj_count": 3,
+		"spread_deg": 11.0,
+		"pierce": true,
+		"aoe_radius": 2.8,
+		"proj_scale": 1.35,
+		"color": Color(1.0, 0.86, 0.22),
+		"sfx": "heavy",
+		"unlock_scrap": 1400,
+		"unlock_materials": {"archon_sigil": 1},
+		"upgrade_base_scrap": 210,
 		"max_level": 10
 	}
 }
@@ -413,6 +454,27 @@ const ENEMIES := {
 		"drop_chance": 1.0,
 		"scale": 2.2,
 		"color": Color(1.0, 0.18, 0.18)
+	},
+	"boss_archon": {
+		"id": "boss_archon",
+		"name_ar": "الحارس الأسطوري: أركون-أوميغا",
+		"zone": "ancient_vault",
+		"level": 7,
+		"is_boss": true,
+		"ai": "boss_archon",
+		"max_hp": 2600.0,
+		"speed": 4.5,
+		"damage": 32.0,
+		"fire_cd": 0.85,
+		"range": 19.0,
+		"aggro_range": 24.0,
+		"xp": 1200,
+		"scrap_min": 500,
+		"scrap_max": 650,
+		"drop_material": "archon_sigil",
+		"drop_chance": 1.0,
+		"scale": 2.3,
+		"color": Color(1.0, 0.82, 0.20)
 	}
 }
 
@@ -425,6 +487,7 @@ const QUEST_ORDER := [
 	"q6_boss_stalker",
 	"q7_reactor",
 	"q8_boss_overlord",
+	"q9_ancient_vault",
 	"q_endless_bounty"
 ]
 
@@ -554,6 +617,22 @@ const QUESTS := {
 		"reward_xp": 1500,
 		"reward_scrap": 1600
 	},
+	"q9_ancient_vault": {
+		"id": "q9_ancient_vault",
+		"title_ar": "سر الخزنة القديمة",
+		"desc_ar": "افتح بوابة الخزنة القديمة شمال شرق المدينة واهزم الحارس الأسطوري أركون-أوميغا!",
+		"min_level": 6,
+		"prereq": "q8_boss_overlord",
+		"repeatable": false,
+		"zone": "ancient_vault",
+		"target_pos": Vector3(64.0, 0.0, -64.0),
+		"objectives": [
+			{"type": "kill", "target": "boss_archon", "count": 1, "label_ar": "الحارس الأسطوري: أركون-أوميغا"},
+			{"type": "collect", "target": "archon_sigil", "count": 1, "label_ar": "ختم أركون الخالد"}
+		],
+		"reward_xp": 2000,
+		"reward_scrap": 2000
+	},
 	"q_endless_bounty": {
 		"id": "q_endless_bounty",
 		"title_ar": "مكافأة الصياد المتكررة",
@@ -660,7 +739,7 @@ static func get_zone_at_position(pos: Vector3) -> String:
 	var p2 := Vector2(pos.x, pos.z)
 	if p2.length() <= float(ZONES["hub"]["radius"]):
 		return "hub"
-	for zid in ["solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena"]:
+	for zid in ["ancient_vault", "solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena"]:
 		var z: Dictionary = ZONES[zid]
 		var zmin: Vector2 = z["min"]
 		var zmax: Vector2 = z["max"]

@@ -14,7 +14,8 @@ const WEAPON_MODEL_PATHS := {
 	"twin_pulse": "res://assets/models/weapons/weapon_smg.glb",
 	"laser_rifle": "res://assets/models/weapons/weapon_laser.glb",
 	"arc_cannon": "res://assets/models/weapons/weapon_arc.glb",
-	"hypernova_cannon": "res://assets/models/weapons/weapon_hypernova.glb"
+	"hypernova_cannon": "res://assets/models/weapons/weapon_hypernova.glb",
+	"aegis_prism": "res://assets/models/weapons/weapon_hypernova.glb"
 }
 
 var move_input: Vector2 = Vector2.ZERO

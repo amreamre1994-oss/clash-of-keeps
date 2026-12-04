@@ -53,6 +53,9 @@ func _init_slots() -> void:
 
 	_spawn_slots.append({"enemy_id": "boss_overlord", "pos": Vector3(-76, 0, 0), "is_boss": true})
 
+	# Ancient Vault Secret Boss Chamber (Lv 7)
+	_spawn_slots.append({"enemy_id": "boss_archon", "pos": Vector3(64, 0, -64), "is_boss": true})
+
 func _spawn_from_slot(slot: Dictionary) -> void:
 	var bot := EnemyBot.new()
 	bot.setup(slot["enemy_id"], slot["pos"])
