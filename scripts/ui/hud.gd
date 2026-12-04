@@ -83,17 +83,14 @@ class TouchPadOverlay extends Control:
 		draw_circle(knob_pos, 30.0, Color(0.22, 0.88, 1.0, 0.85 if joy_active else 0.62))
 		draw_arc(knob_pos, 30.0, 0.0, TAU, 24, Color.WHITE, 2.0)
 
-		# 2. Fire / Aim Pad
-		var fire_col := Color(1.0, 0.36, 0.18, 0.86) if aim_active else Color(0.95, 0.34, 0.18, 0.68)
-		draw_circle(fire_center, 68.0, Color(0.12, 0.05, 0.05, 0.55))
-		draw_circle(fire_center, 58.0, fire_col)
-		draw_arc(fire_center, 68.0, 0.0, TAU, 36, Color(1.0, 0.76, 0.25, 0.9), 3.5)
-		if aim_active and aim_vec.length() > 0.15:
-			var aim_knob := fire_center + aim_vec * 46.0
-			draw_line(fire_center, aim_knob, Color(1.0, 0.92, 0.45, 0.9), 4.0)
-			draw_circle(aim_knob, 20.0, Color(1.0, 0.88, 0.28, 0.92))
-		elif font:
-			draw_string(font, fire_center + Vector2(-45, 7), "إطلاق", HORIZONTAL_ALIGNMENT_CENTER, 90, 20, Color.WHITE)
+		# 2. Fire Button (Auto-Aim Press & Hold)
+		var fire_r := 62.0 if aim_active else 58.0
+		var fire_col := Color(1.0, 0.44, 0.18, 0.94) if aim_active else Color(0.95, 0.34, 0.18, 0.72)
+		draw_circle(fire_center, 70.0 if aim_active else 68.0, Color(0.12, 0.05, 0.05, 0.60))
+		draw_circle(fire_center, fire_r, fire_col)
+		draw_arc(fire_center, 72.0 if aim_active else 68.0, 0.0, TAU, 36, Color(1.0, 0.88, 0.35, 0.98 if aim_active else 0.9), 4.5 if aim_active else 3.5)
+		if font:
+			draw_string(font, fire_center + Vector2(-45, 7), "إطلاق", HORIZONTAL_ALIGNMENT_CENTER, 90, 21 if aim_active else 20, Color.WHITE)
 
 		# 3. Dash Button
 		var dash_ready := dash_cd_sec <= 0.05
@@ -473,8 +470,11 @@ func _input(event: InputEvent) -> void:
 				elif st.position.distance_to(_touch_draw.fire_center) <= 95.0 and _aim_finger == -1:
 					_aim_finger = st.index
 					_aim_origin = _touch_draw.fire_center
+					_aim_vec = Vector2.ZERO
+					_touch_draw.aim_vec = Vector2.ZERO
 					_touch_draw.aim_active = true
-					_update_aim_drag(st.position)
+					if is_instance_valid(player):
+						player.set_aim_input(true, Vector2.ZERO)
 		else:
 			if st.index == _move_finger:
 				_move_finger = -1
@@ -505,12 +505,11 @@ func _update_move_drag(pos: Vector2) -> void:
 	if is_instance_valid(player):
 		player.set_move_input(_joy_vec)
 
-func _update_aim_drag(pos: Vector2) -> void:
-	var delta_v := (pos - _aim_origin) / 56.0
-	_aim_vec = delta_v.limit_length(1.0)
-	_touch_draw.aim_vec = _aim_vec
+func _update_aim_drag(_pos: Vector2) -> void:
+	_aim_vec = Vector2.ZERO
+	_touch_draw.aim_vec = Vector2.ZERO
 	if is_instance_valid(player):
-		player.set_aim_input(true, _aim_vec)
+		player.set_aim_input(true, Vector2.ZERO)
 
 func _clear_touches() -> void:
 	_move_finger = -1

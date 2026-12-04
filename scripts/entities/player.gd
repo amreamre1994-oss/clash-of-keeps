@@ -62,21 +62,14 @@ func _ready() -> void:
 
 	AssetLibrary.add_contact_shadow(self, 1.35)
 
-	var hero_palette := {
-		"main": {"color": Color(0.14, 0.54, 0.98)},
-		"accent": {"color": Color(1.0, 0.48, 0.10)},
-		"accent_dark": {"color": Color(0.84, 0.30, 0.06)},
-		"black": {"color": Color(0.14, 0.18, 0.28)},
-		"material": {"color": Color(0.22, 0.94, 1.0), "emission": Color(0.22, 0.94, 1.0), "energy": 0.75}
-	}
 	var loaded := AssetLibrary.spawn_character_model(
-		"res://assets/models/characters/npc_cyber.glb",
-		Vector3(1.68, 1.50, 1.68),
+		"res://assets/models/characters/hero_seraph.glb",
+		Vector3.ONE * 0.140,
 		180.0,
-		hero_palette,
+		{},
 		Color.WHITE,
 		0.0,
-		["sword"],
+		[],
 		0.24
 	)
 	_mesh_rig = loaded["root"]
@@ -86,10 +79,11 @@ func _ready() -> void:
 
 	_weapon_mount = Node3D.new()
 	_weapon_mount.name = "WeaponMount"
-	_weapon_mount.position = Vector3(0.40, 1.18, -0.45)
+	_weapon_mount.position = Vector3(0.32, 0.68, -1.18)
+	_weapon_mount.visible = false
 	_mesh_rig.add_child(_weapon_mount)
 
-	AssetLibrary.play_best_anim(_anim, ["idle_gun_pointing", "idle_neutral"])
+	AssetLibrary.play_best_anim(_anim, ["sentinel", "idle"])
 
 	_build_ground_indicators()
 	_refresh_weapon_visual()
@@ -139,37 +133,33 @@ func _build_ground_indicators() -> void:
 func _refresh_weapon_visual() -> void:
 	var wstats := GameState.get_current_weapon_stats()
 	var col: Color = wstats["color"]
+	var w_lvl := int(wstats.get("weapon_level", 1))
 	if is_instance_valid(_foot_ring) and _foot_ring.material_override is StandardMaterial3D:
 		(_foot_ring.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.85)
 
 	if is_instance_valid(_weapon_mount):
 		for ch in _weapon_mount.get_children():
 			ch.queue_free()
-		var wid := GameState.equipped_weapon_id
-		var wpath: String = WEAPON_MODEL_PATHS.get(wid, WEAPON_MODEL_PATHS["plasma_pistol"])
-		var gun_palette := {
-			"main": {"color": col, "emission": col, "energy": 0.45},
-			"white": {"color": Color(0.86, 0.90, 0.96)},
-			"grey": {"color": Color(0.30, 0.34, 0.42)},
-			"black": {"color": Color(0.14, 0.16, 0.22)}
-		}
-		var gun_prop := AssetLibrary.spawn_prop_exact(
-			wpath,
-			Vector3.ONE * 0.62,
-			90.0,
-			Color.WHITE,
-			0.0,
-			gun_palette,
-			0.16
-		)
-		_weapon_mount.add_child(gun_prop)
+		var core_scale := clampf(0.95 + float(w_lvl - 1) * 0.05, 0.95, 1.35)
+		var core := MeshInstance3D.new()
+		var sph := SphereMesh.new()
+		sph.radius = 0.11 * core_scale
+		sph.height = 0.22 * core_scale
+		core.mesh = sph
+		core.material_override = MechaMeshFactory.mat(col, col, 1.35, 0.0, 0.1)
+		core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_weapon_mount.add_child(core)
+
+		var ring := AssetLibrary.make_textured_ring(0.24 * core_scale, col, 0.85)
+		ring.rotation_degrees.x = 90.0
+		_weapon_mount.add_child(ring)
 
 func set_move_input(v: Vector2) -> void:
 	move_input = v.limit_length(1.0)
 
-func set_aim_input(active: bool, manual_dir: Vector2) -> void:
+func set_aim_input(active: bool, _manual_dir: Vector2 = Vector2.ZERO) -> void:
 	aim_active = active
-	aim_manual_dir = manual_dir
+	aim_manual_dir = Vector2.ZERO
 
 func trigger_dash() -> void:
 	if dash_cooldown_left > 0.0 or _dash_time > 0.0:
@@ -223,7 +213,7 @@ func _physics_process(delta: float) -> void:
 
 	_recoil_z = lerpf(_recoil_z, 0.0, minf(1.0, delta * 14.0))
 	if is_instance_valid(_weapon_mount):
-		_weapon_mount.position.z = -0.45 + _recoil_z
+		_weapon_mount.position.z = -1.18 + _recoil_z
 
 	var move_vec := _get_move_vector_3d()
 	if _dash_time > 0.0:
@@ -257,25 +247,30 @@ func _physics_process(delta: float) -> void:
 
 	var wstats := GameState.get_current_weapon_stats()
 	var w_range := float(wstats["range"])
-	var locked_enemy := _find_nearest_enemy(w_range * 1.15)
+	var lock_range := maxf(w_range * 1.35, 20.0)
+	var locked_enemy: Node3D = _find_nearest_enemy(lock_range) if current_zone != "hub" else null
 	var aim_dir := _facing_dir
+	var target_dist := w_range * 0.65
+
+	if is_instance_valid(locked_enemy):
+		var diff := locked_enemy.global_position - global_position
+		diff.y = 0.0
+		target_dist = diff.length()
+		if diff.length_squared() > 0.01:
+			aim_dir = diff.normalized()
+		_target_ring.visible = true
+		_target_ring.global_position = Vector3(locked_enemy.global_position.x, 0.08, locked_enemy.global_position.z)
+		_target_ring.rotation.y += delta * 2.2
+	else:
+		_target_ring.visible = false
+		if move_vec.length_squared() > 0.04:
+			aim_dir = move_vec.normalized()
 
 	if firing:
-		if aim_manual_dir.length() > 0.22:
-			aim_dir = Vector3(aim_manual_dir.x, 0.0, aim_manual_dir.y).normalized()
-			_target_ring.visible = false
-		elif is_instance_valid(locked_enemy):
-			var diff := locked_enemy.global_position - global_position
-			diff.y = 0.0
-			if diff.length_squared() > 0.01:
-				aim_dir = diff.normalized()
-			_target_ring.visible = true
-			_target_ring.global_position = Vector3(locked_enemy.global_position.x, 0.08, locked_enemy.global_position.z)
-		else:
-			_target_ring.visible = false
-
+		var line_len := clampf(target_dist, 1.5, w_range) if is_instance_valid(locked_enemy) else (w_range * 0.65)
 		_aim_line.visible = true
-		_aim_line.global_position = global_position + aim_dir * (w_range * 0.35) + Vector3(0, 0.14, 0)
+		_aim_line.scale.z = line_len / 7.5
+		_aim_line.global_position = global_position + aim_dir * (line_len * 0.5) + Vector3(0, 0.14, 0)
 		_aim_line.look_at(_aim_line.global_position + aim_dir, Vector3.UP)
 
 		if _fire_cd <= 0.0:
@@ -284,31 +279,28 @@ func _physics_process(delta: float) -> void:
 		_facing_dir = aim_dir
 	else:
 		_aim_line.visible = false
-		if is_instance_valid(locked_enemy) and current_zone != "hub":
-			_target_ring.visible = true
-			_target_ring.global_position = Vector3(locked_enemy.global_position.x, 0.08, locked_enemy.global_position.z)
-		else:
-			_target_ring.visible = false
 		if move_vec.length_squared() > 0.04:
 			_facing_dir = move_vec.normalized()
+		elif is_instance_valid(locked_enemy):
+			_facing_dir = aim_dir
 
 	var target_yaw := atan2(-_facing_dir.x, -_facing_dir.z)
 	_mesh_rig.rotation.y = lerp_angle(_mesh_rig.rotation.y, target_yaw, min(1.0, delta * 15.0))
 
-	# Drive real skeletal animations
+	# Drive real skeletal animations (Seraph-03)
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
 	var is_moving := horiz_speed > 0.5
 	var is_shooting := firing or _shoot_anim_timer > 0.0
+	if is_instance_valid(_weapon_mount):
+		_weapon_mount.visible = is_shooting
 	if _dash_time > 0.0:
-		AssetLibrary.play_best_anim(_anim, ["roll", "run"])
-	elif is_moving and is_shooting:
-		AssetLibrary.play_best_anim(_anim, ["run_shoot", "run"])
+		AssetLibrary.play_best_anim(_anim, ["flight", "run"])
 	elif is_moving:
 		AssetLibrary.play_best_anim(_anim, ["run", "walk"])
 	elif is_shooting:
-		AssetLibrary.play_best_anim(_anim, ["idle_gun_shoot", "gun_shoot", "idle_gun_pointing"])
+		AssetLibrary.play_best_anim(_anim, ["kneelfire", "sentinel"])
 	else:
-		AssetLibrary.play_best_anim(_anim, ["idle_gun_pointing", "idle_neutral"])
+		AssetLibrary.play_best_anim(_anim, ["sentinel", "idle"])
 
 	_update_quest_arrow()
 	_update_nearby_npc_and_boss()
@@ -330,7 +322,8 @@ func _fire_weapon(dir: Vector3, wstats: Dictionary) -> void:
 	_recoil_z = 0.18
 	var count := int(wstats["proj_count"])
 	var spread := deg_to_rad(float(wstats["spread_deg"]))
-	var muzzle := global_position + Vector3(0, 1.15, 0) + dir * 1.15
+	var right_v := Vector3(-dir.z, 0.0, dir.x).normalized()
+	var muzzle := global_position + Vector3(0, 1.15, 0) + dir * 1.25 + right_v * 0.42
 	var col: Color = wstats["color"]
 
 	WorldEffects.spawn_muzzle_flash(get_parent(), muzzle, col)
@@ -338,7 +331,6 @@ func _fire_weapon(dir: Vector3, wstats: Dictionary) -> void:
 	camera_shake = max(camera_shake, 0.08 if count == 1 else 0.13)
 
 	if count == 2:
-		var right_v := Vector3(-dir.z, 0.0, dir.x).normalized()
 		for side in [-0.24, 0.24]:
 			var off_dir := dir.rotated(Vector3.UP, side * 0.08)
 			_spawn_projectile(muzzle + right_v * side, off_dir, wstats)

@@ -141,6 +141,35 @@ func _run_tests() -> void:
 	if ota_script.validate_pck_header(PackedByteArray()):
 		_fail("Empty byte array accepted as PCK")
 
+	# 7. Seraph-03 Hero & Pure Auto-Aim verification
+	var hero_meshes: Array = player.get("_hero_meshes")
+	var anim := player.get("_anim") as AnimationPlayer
+	if hero_meshes == null or hero_meshes.is_empty():
+		_fail("Player _hero_meshes empty (Seraph-03 missing)")
+	if anim == null or not anim.has_animation("Sentinel") or not anim.has_animation("Run"):
+		_fail("Seraph-03 animations Sentinel/Run missing")
+
+	var test_enemy: Node3D = null
+	for e in get_nodes_in_group("enemies"):
+		if is_instance_valid(e) and not bool(e.get("is_dead")):
+			test_enemy = e as Node3D
+			break
+	if test_enemy == null:
+		_fail("No living enemy found for auto-aim test")
+	player.global_position = test_enemy.global_position + Vector3(-8.0, 0.0, 0.0)
+	player.current_zone = "solar_meadow"
+	var expected_dir := (test_enemy.global_position - player.global_position)
+	expected_dir.y = 0.0
+	expected_dir = expected_dir.normalized()
+	# Pass deliberately opposite manual aim vector to verify pure auto-aim overrides manual input
+	player.call("set_aim_input", true, Vector2(-expected_dir.x, -expected_dir.z))
+	await process_frame
+	await process_frame
+	var actual_dir: Vector3 = player.get("_facing_dir")
+	if actual_dir.dot(expected_dir) < 0.95:
+		_fail("Auto-aim did not lock onto nearest enemy (dot=%.3f, expected=%s, actual=%s)" % [actual_dir.dot(expected_dir), str(expected_dir), str(actual_dir)])
+	player.call("set_aim_input", false, Vector2.ZERO)
+
 	# Clean test save file & world tree
 	if FileAccess.file_exists(test_save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))

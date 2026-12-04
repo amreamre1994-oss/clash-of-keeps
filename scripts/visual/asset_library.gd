@@ -273,6 +273,9 @@ static func _apply_stylized_materials(
 				mat_name = src.resource_name.to_lower().strip_edges()
 				col = src.albedo_color
 				tex = src.albedo_texture
+				if src.emission_enabled:
+					em_col = src.emission
+					em_en = minf(src.emission_energy_multiplier, 0.85)
 			elif base_mat != null:
 				mat_name = base_mat.resource_name.to_lower().strip_edges()
 
@@ -334,7 +337,7 @@ static func _find_animation_player(node: Node) -> AnimationPlayer:
 static func _configure_loops(anim: AnimationPlayer) -> void:
 	for anim_name in anim.get_animation_list():
 		var lower := String(anim_name).to_lower()
-		if "idle" in lower or "run" in lower or "walk" in lower:
+		if "idle" in lower or "run" in lower or "walk" in lower or "sentinel" in lower or "flight" in lower:
 			var res := anim.get_animation(anim_name)
 			if res:
 				res.loop_mode = Animation.LOOP_LINEAR
