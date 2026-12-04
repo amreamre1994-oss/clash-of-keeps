@@ -92,6 +92,15 @@ func _start_ota_check() -> void:
 	if err != OK:
 		_finish_without_update("وضع عدم الاتصال — تشغيل النسخة المثبتة")
 
+func _process(_delta: float) -> void:
+	if _transitioned or _phase != "pck" or not is_instance_valid(_http) or not is_instance_valid(_progress_bar):
+		return
+	var total := _http.get_body_size()
+	var downloaded := _http.get_downloaded_bytes()
+	if total > 0:
+		var ratio := clampf(float(downloaded) / float(total), 0.0, 1.0)
+		_progress_bar.value = 35.0 + ratio * 60.0
+
 func _on_http_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
 	if _transitioned:
 		return
@@ -108,8 +117,9 @@ func _on_http_completed(result: int, response_code: int, _headers: PackedStringA
 		var pck_url := str(parsed.get("pck_url", "")).strip_edges()
 		if remote_ver > _get_local_ota_version() and not pck_url.is_empty():
 			_status_lbl.text = "يتوفر تحديث جديد (%s)... جارٍ التنزيل" % str(parsed.get("label", str(remote_ver)))
-			_progress_bar.value = 50.0
+			_progress_bar.value = 35.0
 			_phase = "pck"
+			_http.timeout = 60.0
 			var err := _http.request(pck_url)
 			if err != OK:
 				_finish_without_update("تعذر تنزيل التحديث — تشغيل النسخة الحالية")
