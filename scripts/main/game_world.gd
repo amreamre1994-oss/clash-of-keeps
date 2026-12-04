@@ -1,7 +1,10 @@
 extends Node3D
 
-const EXPECTED_GAME_VERSION_INT := 4
+const EXPECTED_GAME_VERSION_INT := 5
 const CAM_OFFSET := Vector3(0.0, 12.6, 11.2)
+const TalentsDialogScript = preload("res://scripts/ui/talents_dialog.gd")
+const WaveArenaManagerScript = preload("res://scripts/world/wave_arena_manager.gd")
+const BiomeAtmosphereScript = preload("res://scripts/world/biome_atmosphere.gd")
 
 var _world_info: Dictionary = {}
 var _fountain: Node3D
@@ -11,12 +14,12 @@ var _hud: GameHUD
 var _quest_dlg: QuestDialog
 var _forge_dlg: ForgeDialog
 var _inv_dlg: InventoryDialog
-var _talents_dlg: TalentsDialog
+var _talents_dlg: TalentsDialogScript
 var _menu_dlg: MenuDialog
-var _wave_mgr: WaveArenaManager
+var _wave_mgr: WaveArenaManagerScript
 var _world_env: WorldEnvironment
 var _sun_light: DirectionalLight3D
-var _biome_atmo: BiomeAtmosphere
+var _biome_atmo: BiomeAtmosphereScript
 var _preview_cam_lock: bool = false
 
 func _enter_tree() -> void:
@@ -146,11 +149,11 @@ func _spawn_camera() -> void:
 func _spawn_spawner() -> void:
 	var spawner := ZoneSpawner.new()
 	add_child(spawner)
-	_wave_mgr = WaveArenaManager.new()
+	_wave_mgr = WaveArenaManagerScript.new()
 	add_child(_wave_mgr)
 
 func _spawn_biome_atmosphere() -> void:
-	_biome_atmo = BiomeAtmosphere.new()
+	_biome_atmo = BiomeAtmosphereScript.new()
 	_biome_atmo.name = "BiomeAtmosphere"
 	_biome_atmo.setup(_world_env, _sun_light, _player)
 	add_child(_biome_atmo)
@@ -187,7 +190,7 @@ func _setup_ui() -> void:
 	_inv_dlg.open_talents_requested.connect(_open_talents_dialog)
 	modal_layer.add_child(_inv_dlg)
 
-	_talents_dlg = TalentsDialog.new()
+	_talents_dlg = TalentsDialogScript.new()
 	modal_layer.add_child(_talents_dlg)
 
 	_menu_dlg = MenuDialog.new()

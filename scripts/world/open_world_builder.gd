@@ -1,6 +1,9 @@
 class_name OpenWorldBuilder
 extends RefCounted
 
+const EnergyBarrelScript = preload("res://scripts/entities/destructible_barrel.gd")
+const TreasureChestScript = preload("res://scripts/entities/treasure_chest.gd")
+
 static func build_world(parent: Node3D) -> Dictionary:
 	var env_root := Node3D.new()
 	env_root.name = "EnvironmentGeometry"
@@ -296,7 +299,7 @@ static func build_world(parent: Node3D) -> Dictionary:
 		Vector3(-10.5, 0.0, 53.0), Vector3(10.5, 0.0, 53.0), Vector3(0.0, 0.0, 71.0)
 	]
 	for bp in barrel_coords:
-		var barrel := EnergyBarrel.new()
+		var barrel := EnergyBarrelScript.new()
 		barrel.position = bp
 		env_root.add_child(barrel)
 
@@ -309,7 +312,7 @@ static func build_world(parent: Node3D) -> Dictionary:
 		{"pos": Vector3(-86.0, 0.0, 14.0), "scrap": 220, "mat": "overlord_heart"}
 	]
 	for cs in chest_specs:
-		var chest := TreasureChest.new()
+		var chest := TreasureChestScript.new()
 		chest.setup(cs["pos"], int(cs["scrap"]), str(cs["mat"]))
 		env_root.add_child(chest)
 
