@@ -1,6 +1,6 @@
 extends Node3D
 
-const EXPECTED_GAME_VERSION_INT := 5
+const EXPECTED_GAME_VERSION_INT := 6
 const CAM_OFFSET := Vector3(0.0, 12.6, 11.2)
 const TalentsDialogScript = preload("res://scripts/ui/talents_dialog.gd")
 const WaveArenaManagerScript = preload("res://scripts/world/wave_arena_manager.gd")
