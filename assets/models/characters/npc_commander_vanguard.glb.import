@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dpan8xu2ftv7p"
-path="res://.godot/imported/boss_stalker.glb-f5af5ac74c01f2b443b1ca821e23538b.scn"
+uid="uid://bo8j466y6m2bj"
+path="res://.godot/imported/npc_commander_vanguard.glb-be93211c653286fc109f5c08b1ff9f26.scn"
 
 [deps]
 
-source_file="res://assets/models/bosses/boss_stalker.glb"
-dest_files=["res://.godot/imported/boss_stalker.glb-f5af5ac74c01f2b443b1ca821e23538b.scn"]
+source_file="res://assets/models/characters/npc_commander_vanguard.glb"
+dest_files=["res://.godot/imported/npc_commander_vanguard.glb-be93211c653286fc109f5c08b1ff9f26.scn"]
 
 [params]
 

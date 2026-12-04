@@ -11,6 +11,7 @@ var _quest_dlg: QuestDialog
 var _forge_dlg: ForgeDialog
 var _inv_dlg: InventoryDialog
 var _menu_dlg: MenuDialog
+var _wave_mgr: WaveArenaManager
 var _preview_cam_lock: bool = false
 
 func _ready() -> void:
@@ -87,6 +88,8 @@ func _spawn_camera() -> void:
 func _spawn_spawner() -> void:
 	var spawner := ZoneSpawner.new()
 	add_child(spawner)
+	_wave_mgr = WaveArenaManager.new()
+	add_child(_wave_mgr)
 
 func _setup_ui() -> void:
 	_hud = GameHUD.new()
@@ -97,6 +100,8 @@ func _setup_ui() -> void:
 	_hud.open_inventory_requested.connect(_open_inventory_dialog)
 	_hud.open_menu_requested.connect(_open_menu_dialog)
 	_hud.recall_hub_requested.connect(_recall_to_hub)
+	if is_instance_valid(_wave_mgr) and _hud.has_method("update_wave_banner"):
+		_wave_mgr.wave_state_changed.connect(_hud.update_wave_banner)
 
 	var modal_layer := CanvasLayer.new()
 	modal_layer.layer = 10
@@ -113,6 +118,7 @@ func _setup_ui() -> void:
 
 	_menu_dlg = MenuDialog.new()
 	_menu_dlg.recall_hub_requested.connect(_recall_to_hub)
+	_menu_dlg.enter_wave_arena_requested.connect(_enter_wave_arena)
 	_menu_dlg.check_ota_requested.connect(func():
 		get_tree().change_scene_to_file("res://scenes/boot/ota_loader.tscn")
 	)
@@ -136,6 +142,16 @@ func _process(delta: float) -> void:
 			) * _player.camera_shake
 		_camera.global_position += shake_off
 		_camera.look_at(_player.global_position + Vector3(0, 0.8, 0), Vector3.UP)
+
+	if is_instance_valid(_player):
+		var boss_up := is_instance_valid(_hud) and is_instance_valid(_hud._boss_panel) and _hud._boss_panel.visible
+		var wave_up := is_instance_valid(_wave_mgr) and _wave_mgr.wave_active
+		if boss_up or wave_up:
+			SoundFX.set_music_state("boss")
+		elif _player.current_zone == "hub":
+			SoundFX.set_music_state("hub")
+		else:
+			SoundFX.set_music_state("combat")
 
 	var any_open := _quest_dlg.visible or _forge_dlg.visible or _inv_dlg.visible or _menu_dlg.visible
 	_hud.modal_open = any_open
@@ -182,10 +198,23 @@ func _open_menu_dialog() -> void:
 	_menu_dlg.open_dialog()
 
 func _recall_to_hub() -> void:
+	if is_instance_valid(_wave_mgr) and _wave_mgr.wave_active:
+		_wave_mgr.end_wave_run("")
 	if is_instance_valid(_player):
 		_player.respawn_to_hub()
 		WorldEffects.spawn_nova_ring(self, _player.global_position, 3.2, Color(0.22, 0.88, 1.0))
 		GameState.toast_message.emit("عدت إلى مدينة الآليين", Color(0.32, 0.90, 1.0))
+
+func _enter_wave_arena() -> void:
+	if is_instance_valid(_player):
+		_player.global_position = Vector3(0.0, 0.0, 44.0)
+		_player.velocity = Vector3.ZERO
+		WorldEffects.spawn_nova_ring(self, _player.global_position, 3.6, Color(0.75, 0.32, 1.0))
+		GameState.toast_message.emit("وصلت إلى بوابة حلبة الموجات اللانهائية!", Color(0.84, 0.52, 1.0))
+
+func on_player_defeated() -> void:
+	if is_instance_valid(_wave_mgr) and _wave_mgr.wave_active:
+		_wave_mgr.end_wave_run("انتهت جولة الموجات عند الهزيمة")
 
 func _run_capture_preview() -> void:
 	_preview_cam_lock = true
@@ -194,7 +223,7 @@ func _run_capture_preview() -> void:
 	await get_tree().process_frame
 	await get_tree().create_timer(0.45).timeout
 
-	# 1. Hub City Screenshot (Armored Hero 3/4 view, Textured Fountain, All 3 NPCs & Sandstone Plaza Walls cleanly in frame)
+	# 1. Hub City Screenshot (Seraph-03 Hero 3/4 view, Commander Vanguard-07, Textured Fountain, Plaza Walls cleanly in frame)
 	_player.global_position = Vector3(0.0, 0.0, 5.4)
 	_player.set_aim_input(false, Vector2.ZERO)
 	_player._facing_dir = Vector3(0.55, 0.0, 0.83).normalized()
@@ -208,7 +237,7 @@ func _run_capture_preview() -> void:
 	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_hub.png")
 
-	# 2. Solar Meadow Combat Screenshot (Armored Hero firing comet orb at cleanly separated crimson Scout & purple Charger bots)
+	# 2. Solar Meadow Combat Screenshot (Seraph-03 firing, EnergyBarrel visible behind bots, Golden Crit! pop)
 	for node in get_tree().get_nodes_in_group("enemies"):
 		var en := node as Node3D
 		if is_instance_valid(en) and not bool(en.get("is_boss")):
@@ -229,8 +258,8 @@ func _run_capture_preview() -> void:
 	_player.set_aim_input(true, Vector2(1.0, 0.14).normalized())
 	_player._fire_cd = 0.0
 	await get_tree().physics_frame
-	bot1.take_damage(18.0, _player)
-	bot2.take_damage(12.0, _player)
+	bot1.take_damage(18.0, _player, false)
+	bot2.take_damage(32.0, _player, true)
 	var d1 := _player.global_position - bot1.global_position
 	bot1._mesh_root.rotation.y = atan2(-d1.x, -d1.z)
 	var d2 := _player.global_position - bot2.global_position
@@ -244,7 +273,7 @@ func _run_capture_preview() -> void:
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_combat.png")
 	_player.set_aim_input(false, Vector2.ZERO)
 
-	# 3. Iron Sentinel Boss Arena Screenshot (Hero + Towering Textured Boss Sentinel centered cleanly below Boss HP bar)
+	# 3. Atlas-09 Boss Arena Screenshot (Hero + Towering Textured Boss Atlas-09 centered cleanly below Boss HP bar)
 	_player.global_position = Vector3(69.2, 0.0, 2.8)
 	_camera.global_position = Vector3(72.6, 12.6, 13.8)
 	_camera.look_at(Vector3(73.2, 1.1, -0.8), Vector3.UP)
@@ -273,5 +302,29 @@ func _run_capture_preview() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_forge.png")
+
+	# 5. South Endless Wave Arena Screenshot (Hero + Purple/Gold Rings + Active Wave 1 + HUD Wave Banner)
+	_close_all_dialogs()
+	_player.global_position = Vector3(0.0, 0.0, 58.0)
+	_player.velocity = Vector3.ZERO
+	_wave_mgr.start_wave_run()
+	_camera.global_position = Vector3(0.0, 16.2, 76.0)
+	_camera.look_at(Vector3(0.0, 0.8, 57.5), Vector3.UP)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for bot in get_tree().get_nodes_in_group("enemies"):
+		if is_instance_valid(bot) and bool(bot.get("wave_mode")):
+			var dw := _player.global_position - (bot as Node3D).global_position
+			bot._mesh_root.rotation.y = atan2(-dw.x, -dw.z)
+	_player.set_aim_input(true, Vector2(0.8, -0.4).normalized())
+	_player._fire_cd = 0.0
+	await get_tree().physics_frame
+	await get_tree().process_frame
+	_hud._toast_panel.visible = false
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_wave_arena.png")
+	_player.set_aim_input(false, Vector2.ZERO)
+	_wave_mgr.end_wave_run("")
 
 	get_tree().quit(0)

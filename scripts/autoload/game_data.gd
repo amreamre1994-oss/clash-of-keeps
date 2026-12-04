@@ -3,7 +3,7 @@ extends Node
 const GAME_VERSION_INT := 2
 const GAME_VERSION_LABEL := "1.1"
 
-const ZONE_ORDER := ["hub", "solar_meadow", "crystal_canyon", "crimson_reactor"]
+const ZONE_ORDER := ["hub", "solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena"]
 
 const ZONES := {
 	"hub": {
@@ -49,6 +49,16 @@ const ZONES := {
 		"min": Vector2(-92.0, -44.0),
 		"max": Vector2(-28.0, 44.0),
 		"color": Color(0.98, 0.32, 0.28)
+	},
+	"wave_arena": {
+		"id": "wave_arena",
+		"name_ar": "حلبة الموجات",
+		"subtitle_ar": "تحدي البقاء اللانهائي",
+		"rec_level": 2,
+		"center": Vector3(0.0, 0.0, 58.0),
+		"min": Vector2(-24.0, 30.0),
+		"max": Vector2(24.0, 86.0),
+		"color": Color(0.75, 0.32, 1.0)
 	}
 }
 
@@ -587,7 +597,7 @@ static func get_zone_at_position(pos: Vector3) -> String:
 	var p2 := Vector2(pos.x, pos.z)
 	if p2.length() <= float(ZONES["hub"]["radius"]):
 		return "hub"
-	for zid in ["solar_meadow", "crystal_canyon", "crimson_reactor"]:
+	for zid in ["solar_meadow", "crystal_canyon", "crimson_reactor", "wave_arena"]:
 		var z: Dictionary = ZONES[zid]
 		var zmin: Vector2 = z["min"]
 		var zmax: Vector2 = z["max"]
@@ -599,4 +609,6 @@ static func get_zone_at_position(pos: Vector3) -> String:
 		return "crystal_canyon"
 	if p2.x < -24.0:
 		return "crimson_reactor"
+	if p2.y > 24.0:
+		return "wave_arena"
 	return "hub"

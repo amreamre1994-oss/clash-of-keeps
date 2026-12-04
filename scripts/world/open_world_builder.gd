@@ -73,6 +73,7 @@ static func build_world(parent: Node3D) -> Dictionary:
 	_add_gate_arch(env_root, Vector3(26.2, 0, 0), 0.0, Color(0.32, 0.94, 0.42), "المرج الشمسي (لفل 1-2)")
 	_add_gate_arch(env_root, Vector3(0, 0, -26.2), PI * 0.5, Color(1.0, 0.68, 0.20), "وادي الكريستال (لفل 3-4)")
 	_add_gate_arch(env_root, Vector3(-26.2, 0, 0), 0.0, Color(1.0, 0.30, 0.26), "المفاعل القرمزي (لفل 5-6)")
+	_add_gate_arch(env_root, Vector3(0, 0, 26.2), PI * 0.5, Color(0.75, 0.32, 1.0), "حلبة الموجات اللانهائية")
 
 	# Hub lush corner gardens, street lights & glowing crystals
 	for gp in [
@@ -229,16 +230,88 @@ static func build_world(parent: Node3D) -> Dictionary:
 		ant.position = tp
 		env_root.add_child(ant)
 
+	# 5B. South Endless Wave Arena (z +28..+84)
+	for sz in [29.8, 34.4, 39.0]:
+		_add_textured_floor(env_root, Vector3(0, 0.03, sz), Vector2(5.4, 3.2), "res://assets/textures/ground_stone.png", 3.2, Color(0.84, 0.72, 1.0))
+
+	var wave_center := Vector3(0.0, 0.0, 58.0)
+	var wave_plaza := MeshInstance3D.new()
+	var w_cyl := CylinderMesh.new()
+	w_cyl.top_radius = 19.6
+	w_cyl.bottom_radius = 20.2
+	w_cyl.height = 0.14
+	w_cyl.radial_segments = 28
+	wave_plaza.mesh = w_cyl
+	wave_plaza.material_override = _textured_mat("res://assets/textures/ground_stone.png", 5.5, Color(0.76, 0.74, 0.88))
+	wave_plaza.position = wave_center
+	wave_plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	env_root.add_child(wave_plaza)
+
+	var wave_ring_outer := AssetLibrary.make_textured_ring(16.0, Color(0.75, 0.32, 1.0), 0.88)
+	wave_ring_outer.position = wave_center + Vector3(0, 0.08, 0)
+	env_root.add_child(wave_ring_outer)
+	var wave_ring_inner := AssetLibrary.make_textured_ring(10.2, Color(1.0, 0.82, 0.22), 0.72)
+	wave_ring_inner.position = wave_center + Vector3(0, 0.09, 0)
+	env_root.add_child(wave_ring_inner)
+	_add_ground_glow(env_root, wave_center, Color(0.75, 0.32, 1.0), 22.0)
+
+	var wave_lbl := Label3D.new()
+	wave_lbl.text = "حلبة الموجات اللانهائية"
+	wave_lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	wave_lbl.font_size = 56
+	wave_lbl.pixel_size = 0.0075
+	wave_lbl.outline_size = 12
+	wave_lbl.modulate = Color(0.86, 0.56, 1.0)
+	wave_lbl.position = wave_center + Vector3(0, 4.4, -17.5)
+	env_root.add_child(wave_lbl)
+
+	for i in 12:
+		var ang := float(i) / 12.0 * TAU
+		var ap := wave_center + Vector3(cos(ang) * 20.2, 0.0, sin(ang) * 20.2)
+		if ap.z < 46.5 and absf(ap.x) < 9.5:
+			continue
+		var pil := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 4.1, 1.0, rad_to_deg(-ang + PI * 0.5), Color(0.72, 0.68, 0.96), 0.55)
+		pil.position = ap
+		env_root.add_child(pil)
+		_add_cyl_collider(env_root, ap + Vector3(0, 1.8, 0), 0.95, 3.6)
+		if i % 3 == 0:
+			_spawn_glowing_crystal(env_root, ap + Vector3(-cos(ang) * 1.4, 0, -sin(ang) * 1.4), Color(0.78, 0.36, 1.0), 1.05)
+
 	# 6. Outer Perimeter Barriers & Ground Physics Floor
 	var bounds := [
 		{"pos": Vector3(0, 2, -96), "size": Vector3(196, 5, 3)},
-		{"pos": Vector3(0, 2, 52), "size": Vector3(196, 5, 3)},
-		{"pos": Vector3(95, 2, -22), "size": Vector3(3, 5, 152)},
-		{"pos": Vector3(-95, 2, -22), "size": Vector3(3, 5, 152)}
+		{"pos": Vector3(0, 2, 88), "size": Vector3(196, 5, 3)},
+		{"pos": Vector3(95, 2, -4), "size": Vector3(3, 5, 188)},
+		{"pos": Vector3(-95, 2, -4), "size": Vector3(3, 5, 188)}
 	]
 	for b in bounds:
 		_add_box_collider(env_root, b["pos"], b["size"])
-	_add_box_collider(env_root, Vector3(0, -1.0, 0), Vector3(220, 2.0, 220))
+	_add_box_collider(env_root, Vector3(0, -1.0, -4), Vector3(220, 2.0, 220))
+
+	# 6B. Destructible Energy Barrels (15) & Treasure Chests (6)
+	var barrel_coords: Array[Vector3] = [
+		Vector3(38.0, 0.0, 8.0), Vector3(50.5, 0.0, -4.8), Vector3(61.0, 0.0, 9.0), Vector3(68.0, 0.0, -8.0),
+		Vector3(-10.0, 0.0, -46.0), Vector3(10.0, 0.0, -52.0), Vector3(-13.0, 0.0, -68.0), Vector3(14.0, 0.0, -76.0),
+		Vector3(-42.0, 0.0, -9.0), Vector3(-54.0, 0.0, 12.0), Vector3(-66.0, 0.0, -13.0), Vector3(-80.0, 0.0, 10.0),
+		Vector3(-10.5, 0.0, 53.0), Vector3(10.5, 0.0, 53.0), Vector3(0.0, 0.0, 71.0)
+	]
+	for bp in barrel_coords:
+		var barrel := EnergyBarrel.new()
+		barrel.position = bp
+		env_root.add_child(barrel)
+
+	var chest_specs := [
+		{"pos": Vector3(58.0, 0.0, -19.0), "scrap": 80, "mat": "energy_cell"},
+		{"pos": Vector3(84.0, 0.0, 14.0), "scrap": 110, "mat": "energy_cell"},
+		{"pos": Vector3(-20.0, 0.0, -58.0), "scrap": 125, "mat": "energy_cell"},
+		{"pos": Vector3(19.0, 0.0, -82.0), "scrap": 150, "mat": "plasma_core"},
+		{"pos": Vector3(-52.0, 0.0, -21.0), "scrap": 175, "mat": "plasma_core"},
+		{"pos": Vector3(-86.0, 0.0, 14.0), "scrap": 220, "mat": "overlord_heart"}
+	]
+	for cs in chest_specs:
+		var chest := TreasureChest.new()
+		chest.setup(cs["pos"], int(cs["scrap"]), str(cs["mat"]))
+		env_root.add_child(chest)
 
 	return {
 		"fountain": fountain,

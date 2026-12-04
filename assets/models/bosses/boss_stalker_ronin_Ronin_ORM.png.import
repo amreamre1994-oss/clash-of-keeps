@@ -2,21 +2,21 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://mqgrass28i7h"
-path.s3tc="res://.godot/imported/boss_overlord_Stan_Texture.png-5d6596ae9943dc8c9bc52764abe942eb.s3tc.ctex"
-path.etc2="res://.godot/imported/boss_overlord_Stan_Texture.png-5d6596ae9943dc8c9bc52764abe942eb.etc2.ctex"
+uid="uid://bmm6h72sm8ura"
+path.s3tc="res://.godot/imported/boss_stalker_ronin_Ronin_ORM.png-f0d21ae05c7aed99ad5009005357c208.s3tc.ctex"
+path.etc2="res://.godot/imported/boss_stalker_ronin_Ronin_ORM.png-f0d21ae05c7aed99ad5009005357c208.etc2.ctex"
 metadata={
 "imported_formats": ["s3tc_bptc", "etc2_astc"],
 "vram_texture": true
 }
 generator_parameters={
-"md5": "81c5983dda3fbdf161cc6f01fef19130"
+"md5": "589bc6ca429d6ce671b5a8f3ada1950a"
 }
 
 [deps]
 
-source_file="res://assets/models/bosses/boss_overlord_Stan_Texture.png"
-dest_files=["res://.godot/imported/boss_overlord_Stan_Texture.png-5d6596ae9943dc8c9bc52764abe942eb.s3tc.ctex", "res://.godot/imported/boss_overlord_Stan_Texture.png-5d6596ae9943dc8c9bc52764abe942eb.etc2.ctex"]
+source_file="res://assets/models/bosses/boss_stalker_ronin_Ronin_ORM.png"
+dest_files=["res://.godot/imported/boss_stalker_ronin_Ronin_ORM.png-f0d21ae05c7aed99ad5009005357c208.s3tc.ctex", "res://.godot/imported/boss_stalker_ronin_Ronin_ORM.png-f0d21ae05c7aed99ad5009005357c208.etc2.ctex"]
 
 [params]
 

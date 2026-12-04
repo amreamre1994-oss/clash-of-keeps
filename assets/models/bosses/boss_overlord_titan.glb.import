@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://oe08cej6oii5"
-path="res://.godot/imported/boss_overlord.glb-5f5f59cd3ca1283e458c38e0585a7c33.scn"
+uid="uid://dro1quvdi2q0a"
+path="res://.godot/imported/boss_overlord_titan.glb-ced0afc26afa5e0e3f346a9ccc1a2b63.scn"
 
 [deps]
 
-source_file="res://assets/models/bosses/boss_overlord.glb"
-dest_files=["res://.godot/imported/boss_overlord.glb-5f5f59cd3ca1283e458c38e0585a7c33.scn"]
+source_file="res://assets/models/bosses/boss_overlord_titan.glb"
+dest_files=["res://.godot/imported/boss_overlord_titan.glb-ced0afc26afa5e0e3f346a9ccc1a2b63.scn"]
 
 [params]
 

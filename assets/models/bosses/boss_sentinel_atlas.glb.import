@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cucgjtik1nhep"
-path="res://.godot/imported/hero_gunner.glb-3ee1f944de49eee5113267cf2d466ef9.scn"
+uid="uid://gkco4ttfm50s"
+path="res://.godot/imported/boss_sentinel_atlas.glb-0c957e07e2fe3dd7c9b226987e6970e3.scn"
 
 [deps]
 
-source_file="res://assets/models/characters/hero_gunner.glb"
-dest_files=["res://.godot/imported/hero_gunner.glb-3ee1f944de49eee5113267cf2d466ef9.scn"]
+source_file="res://assets/models/bosses/boss_sentinel_atlas.glb"
+dest_files=["res://.godot/imported/boss_sentinel_atlas.glb-0c957e07e2fe3dd7c9b226987e6970e3.scn"]
 
 [params]
 

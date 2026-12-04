@@ -32,31 +32,22 @@ func _ready() -> void:
 	var ring_col := Color(0.25, 0.88, 1.0)
 	match npc_role:
 		"quest_commander":
-			var commander_palette := {
-				"main": {"color": Color(0.88, 0.91, 0.96)},
-				"accent": {"color": Color(0.98, 0.76, 0.16)},
-				"accent_dark": {"color": Color(0.78, 0.54, 0.10)},
-				"black": {"color": Color(0.16, 0.24, 0.36)},
-				"blade": {"color": Color(0.20, 0.90, 1.0), "emission": Color(0.20, 0.90, 1.0), "energy": 0.75},
-				"blade_edge": {"color": Color(0.70, 0.98, 1.0), "emission": Color(0.55, 0.96, 1.0), "energy": 0.90},
-				"material": {"color": Color(0.20, 0.92, 1.0), "emission": Color(0.20, 0.92, 1.0), "energy": 0.70}
-			}
 			var loaded := AssetLibrary.spawn_character_model(
-				"res://assets/models/characters/npc_cyber.glb",
-				Vector3(1.55, 1.48, 1.55),
-				180.0,
-				commander_palette,
+				"res://assets/models/characters/npc_commander_vanguard.glb",
+				Vector3.ONE * 0.145,
+				0.0,
+				{},
 				Color.WHITE,
 				0.0,
 				[],
-				0.20
+				0.22
 			)
 			_mesh = loaded["root"]
 			_anim = loaded["anim"]
 			add_child(_mesh)
-			AssetLibrary.play_best_anim(_anim, ["idle_sword", "idle_neutral"])
+			AssetLibrary.play_best_anim(_anim, ["sentinel", "idle"])
 			var comp := AssetLibrary.spawn_prop("res://assets/models/scifi/computer_large.glb", 1.80, 1.0, 210.0)
-			comp.position = Vector3(-1.65, 0, -0.45)
+			comp.position = Vector3(-1.85, 0, -0.45)
 			add_child(comp)
 			AssetLibrary.add_contact_shadow(comp, 1.1)
 		"weapon_forge":

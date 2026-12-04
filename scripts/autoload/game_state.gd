@@ -22,6 +22,9 @@ var quest_progress: Dictionary = {"kill:scout_bot": 0}
 var completed_quests: Array = []
 var total_kills: int = 0
 var sfx_enabled: bool = true
+var music_enabled: bool = true
+var auto_fire_enabled: bool = false
+var best_wave: int = 0
 
 func _ready() -> void:
 	load_game()
@@ -264,6 +267,12 @@ func get_current_weapon_stats() -> Dictionary:
 	var wlvl := int(owned_weapons.get(equipped_weapon_id, 1))
 	return GameData.weapon_stats(equipped_weapon_id, wlvl, level)
 
+func record_wave_cleared(wave_num: int) -> void:
+	if wave_num > best_wave:
+		best_wave = wave_num
+		stats_changed.emit()
+		save_game()
+
 func save_game(path: String = SAVE_PATH) -> void:
 	var data := {
 		"level": level,
@@ -277,7 +286,10 @@ func save_game(path: String = SAVE_PATH) -> void:
 		"quest_progress": quest_progress,
 		"completed_quests": completed_quests,
 		"total_kills": total_kills,
-		"sfx_enabled": sfx_enabled
+		"sfx_enabled": sfx_enabled,
+		"music_enabled": music_enabled,
+		"auto_fire_enabled": auto_fire_enabled,
+		"best_wave": best_wave
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
@@ -316,6 +328,9 @@ func load_game(path: String = SAVE_PATH) -> void:
 	completed_quests = parsed.get("completed_quests", []).duplicate()
 	total_kills = int(parsed.get("total_kills", 0))
 	sfx_enabled = bool(parsed.get("sfx_enabled", true))
+	music_enabled = bool(parsed.get("music_enabled", true))
+	auto_fire_enabled = bool(parsed.get("auto_fire_enabled", false))
+	best_wave = maxi(0, int(parsed.get("best_wave", 0)))
 
 func reset_save(path: String = SAVE_PATH) -> void:
 	if FileAccess.file_exists(path):
@@ -332,6 +347,10 @@ func reset_save(path: String = SAVE_PATH) -> void:
 	quest_progress = {"kill:scout_bot": 0}
 	completed_quests = []
 	total_kills = 0
+	sfx_enabled = true
+	music_enabled = true
+	auto_fire_enabled = false
+	best_wave = 0
 	stats_changed.emit()
 	weapon_changed.emit()
 	inventory_changed.emit()

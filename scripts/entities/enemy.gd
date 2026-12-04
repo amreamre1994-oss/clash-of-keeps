@@ -100,30 +100,30 @@ const ENEMY_MODEL_CONFIG := {
 		"palette": {}
 	},
 	"boss_sentinel": {
-		"path": "res://assets/models/bosses/boss_sentinel.glb",
-		"scale": Vector3(0.70, 0.70, 0.70),
+		"path": "res://assets/models/bosses/boss_sentinel_atlas.glb",
+		"scale": Vector3(0.22, 0.22, 0.22),
 		"bar_h": 4.65,
-		"coll_r": 1.25,
-		"tint": Color(1.0, 0.84, 0.64),
-		"str": 0.18,
+		"coll_r": 1.30,
+		"tint": Color.WHITE,
+		"str": 0.0,
 		"palette": {}
 	},
 	"boss_stalker": {
-		"path": "res://assets/models/bosses/boss_stalker.glb",
-		"scale": Vector3(0.84, 0.84, 0.84),
+		"path": "res://assets/models/bosses/boss_stalker_ronin.glb",
+		"scale": Vector3(0.24, 0.24, 0.24),
 		"bar_h": 4.65,
-		"coll_r": 1.30,
-		"tint": Color(0.86, 0.62, 1.0),
-		"str": 0.28,
+		"coll_r": 1.25,
+		"tint": Color.WHITE,
+		"str": 0.0,
 		"palette": {}
 	},
 	"boss_overlord": {
-		"path": "res://assets/models/bosses/boss_overlord.glb",
-		"scale": Vector3(0.76, 0.76, 0.76),
+		"path": "res://assets/models/bosses/boss_overlord_titan.glb",
+		"scale": Vector3(0.23, 0.23, 0.23),
 		"bar_h": 5.05,
-		"coll_r": 1.40,
-		"tint": Color(1.0, 0.62, 0.58),
-		"str": 0.28,
+		"coll_r": 1.45,
+		"tint": Color.WHITE,
+		"str": 0.0,
 		"palette": {}
 	}
 }
@@ -132,6 +132,7 @@ var enemy_id: String = "scout_bot"
 var anchor_pos: Vector3 = Vector3.ZERO
 var is_boss: bool = false
 var is_dead: bool = false
+var wave_mode: bool = false
 var display_name_ar: String = "روبوت"
 
 var max_hp: float = 60.0
@@ -217,7 +218,7 @@ func _ready() -> void:
 	_anim = loaded["anim"]
 	_flash_meshes = loaded["meshes"]
 	add_child(_mesh_root)
-	AssetLibrary.play_best_anim(_anim, ["idle"])
+	AssetLibrary.play_best_anim(_anim, ["sentinel", "idle"])
 
 	_build_overhead_bar(model_h, sc)
 	_build_telegraphs(sc)
@@ -303,7 +304,7 @@ func _physics_process(delta: float) -> void:
 	var ai_type := str(info["ai"])
 
 	var dist_anchor := Vector2(global_position.x - anchor_pos.x, global_position.z - anchor_pos.z).length()
-	if player_in_hub or dist_to_player > aggro_range or dist_anchor > 28.0:
+	if player_in_hub or (not wave_mode and (dist_to_player > aggro_range or dist_anchor > 28.0)):
 		_telegraph_line.visible = false
 		_slam_ring.visible = false
 		_sniper_charge = 0.0
@@ -417,11 +418,11 @@ func _update_anim(ai_type: String) -> void:
 	if ai_type == "hover" and is_instance_valid(_mesh_root):
 		_mesh_root.position.y = 0.45 + sin(_bob_t * 5.0) * 0.18
 	if _attack_anim_timer > 0.0:
-		AssetLibrary.play_best_anim(_anim, ["shoot", "attack", "swordslash", "punch"])
+		AssetLibrary.play_best_anim(_anim, ["kneelfire", "chestbeam", "swordslash", "punchcombo", "shoot", "attack", "punch"])
 	elif Vector2(velocity.x, velocity.z).length() > 0.45:
 		AssetLibrary.play_best_anim(_anim, ["run", "walk"])
 	else:
-		AssetLibrary.play_best_anim(_anim, ["idle"])
+		AssetLibrary.play_best_anim(_anim, ["sentinel", "idle"])
 
 func _execute_boss_pattern(dir: Vector3, dist_to_player: float) -> void:
 	_boss_pattern = (_boss_pattern + 1) % 3
@@ -460,21 +461,24 @@ func _move_and_clamp() -> void:
 	move_and_slide()
 	position.y = 0.0
 	var p2 := Vector2(global_position.x, global_position.z)
-	if p2.length() < 28.0:
+	if not wave_mode and p2.length() < 28.0:
 		var push := p2.normalized()
 		if push.length_squared() < 0.01:
 			push = Vector2.RIGHT
 		global_position.x = push.x * 28.2
 		global_position.z = push.y * 28.2
 
-func take_damage(amount: float, attacker: Node = null) -> void:
+func take_damage(amount: float, attacker: Node = null, is_crit: bool = false) -> void:
 	if is_dead:
 		return
 	hp = max(0.0, hp - amount)
 	if attacker and attacker.has_method("on_hit_enemy"):
 		attacker.on_hit_enemy()
-	SoundFX.play("hit", -11.0)
-	WorldEffects.spawn_damage_number(get_parent(), global_position, int(round(amount)), amount >= 45.0, false)
+	if is_crit:
+		SoundFX.play("crit", -5.0)
+	else:
+		SoundFX.play("hit", -11.0)
+	WorldEffects.spawn_damage_number(get_parent(), global_position, int(round(amount)), is_crit or amount >= 45.0, false)
 
 	_hp_bar_root.visible = not is_boss
 	var ratio := clampf(hp / max_hp, 0.0, 1.0)

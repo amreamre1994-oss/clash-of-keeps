@@ -10,13 +10,14 @@ var pierce: bool = false
 var aoe_radius: float = 0.0
 var color: Color = Color(0.2, 0.9, 1.0)
 var proj_scale: float = 1.0
+var is_crit: bool = false
 var source_node: Node = null
 
 var _traveled: float = 0.0
 var _hit_ids: Dictionary = {}
 var _expired: bool = false
 
-func setup(p_pos: Vector3, p_dir: Vector3, p_speed: float, p_damage: float, p_range: float, p_from_player: bool, p_color: Color, p_pierce: bool = false, p_aoe: float = 0.0, p_scale: float = 1.0, p_source: Node = null) -> void:
+func setup(p_pos: Vector3, p_dir: Vector3, p_speed: float, p_damage: float, p_range: float, p_from_player: bool, p_color: Color, p_pierce: bool = false, p_aoe: float = 0.0, p_scale: float = 1.0, p_source: Node = null, p_crit: bool = false) -> void:
 	position = p_pos
 	direction = Vector3(p_dir.x, 0.0, p_dir.z).normalized()
 	if direction.length_squared() < 0.001:
@@ -30,6 +31,7 @@ func setup(p_pos: Vector3, p_dir: Vector3, p_speed: float, p_damage: float, p_ra
 	aoe_radius = p_aoe
 	proj_scale = p_scale
 	source_node = p_source
+	is_crit = p_crit
 
 func _ready() -> void:
 	monitoring = true
@@ -134,7 +136,13 @@ func _on_body_entered(body: Node3D) -> void:
 			_expire()
 			return
 		if body.has_method("take_damage"):
-			body.take_damage(damage, source_node)
+			body.take_damage(damage, source_node, is_crit)
+		WorldEffects.spawn_hit_spark(get_parent(), global_position, color)
+		if not pierce:
+			_expire()
+	elif from_player and body.is_in_group("destructibles"):
+		if body.has_method("take_damage"):
+			body.take_damage(damage, source_node, is_crit)
 		WorldEffects.spawn_hit_spark(get_parent(), global_position, color)
 		if not pierce:
 			_expire()
@@ -157,7 +165,12 @@ func _trigger_aoe() -> void:
 		if is_instance_valid(node) and node.has_method("take_damage"):
 			var d := Vector2(node.global_position.x - global_position.x, node.global_position.z - global_position.z).length()
 			if d <= aoe_radius:
-				node.take_damage(damage, source_node)
+				node.take_damage(damage, source_node, is_crit)
+	for node in get_tree().get_nodes_in_group("destructibles"):
+		if is_instance_valid(node) and node.has_method("take_damage"):
+			var d2 := Vector2(node.global_position.x - global_position.x, node.global_position.z - global_position.z).length()
+			if d2 <= aoe_radius:
+				node.take_damage(damage, source_node, is_crit)
 
 func _expire() -> void:
 	_expired = true

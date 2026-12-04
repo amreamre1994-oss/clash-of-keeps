@@ -28,7 +28,9 @@ var _weapon_lbl: Label
 var _quest_title_lbl: Label
 var _quest_obj_lbl: Label
 
-# Top-Center Boss Bar & Toast
+# Top-Center Wave, Boss Bar & Toast
+var _wave_panel: PanelContainer
+var _wave_lbl: Label
 var _boss_panel: PanelContainer
 var _boss_name_lbl: Label
 var _boss_hp_bar: ProgressBar
@@ -64,6 +66,8 @@ class TouchPadOverlay extends Control:
 	var nova_center: Vector2 = Vector2(1025, 465)
 	var nova_charge: float = 100.0
 	var pulse_t: float = 0.0
+	var auto_center: Vector2 = Vector2(1178, 468)
+	var auto_fire_on: bool = false
 
 	var font: Font
 
@@ -75,6 +79,7 @@ class TouchPadOverlay extends Control:
 		fire_center = Vector2(vp.x - 145.0, vp.y - 140.0)
 		dash_center = Vector2(vp.x - 295.0, vp.y - 105.0)
 		nova_center = Vector2(vp.x - 245.0, vp.y - 245.0)
+		auto_center = Vector2(vp.x - 102.0, vp.y - 252.0)
 
 		# 1. Left Joystick
 		draw_circle(joy_center, 74.0, Color(0.05, 0.08, 0.14, 0.48))
@@ -113,6 +118,14 @@ class TouchPadOverlay extends Control:
 			var n_txt := "نوفا!" if nova_ready else ("%d%%" % int(nova_charge))
 			draw_string(font, nova_center + Vector2(-40, 7), n_txt, HORIZONTAL_ALIGNMENT_CENTER, 80, 17, Color(1.0, 0.94, 0.45) if nova_ready else Color(0.9, 0.9, 0.95))
 
+		# 5. Auto-Fire 1-Tap Toggle Button
+		var af_bg := Color(0.14, 0.54, 0.26, 0.92) if auto_fire_on else Color(0.12, 0.16, 0.24, 0.78)
+		var af_border := Color(0.45, 1.0, 0.55) if auto_fire_on else Color(0.50, 0.65, 0.82, 0.80)
+		draw_circle(auto_center, 36.0, af_bg)
+		draw_arc(auto_center, 36.0, 0.0, TAU, 28, af_border, 3.0)
+		if font:
+			draw_string(font, auto_center + Vector2(-32, 6), "تلقائي", HORIZONTAL_ALIGNMENT_CENTER, 64, 15, Color.WHITE)
+
 class RadarOverlay extends Control:
 	var player_pos: Vector3 = Vector3.ZERO
 	var quest_target: Dictionary = {}
@@ -129,6 +142,7 @@ class RadarOverlay extends Control:
 		draw_circle(c + Vector2(60, 0) * map_scale, 18.0, Color(0.25, 0.82, 0.35, 0.22))
 		draw_circle(c + Vector2(0, -60) * map_scale, 18.0, Color(0.95, 0.62, 0.22, 0.22))
 		draw_circle(c + Vector2(-60, 0) * map_scale, 18.0, Color(0.95, 0.28, 0.25, 0.22))
+		draw_circle(c + Vector2(0, 58) * map_scale, 16.0, Color(0.75, 0.32, 1.0, 0.24))
 		# Hub safe circle
 		draw_arc(c, 26.0 * map_scale, 0.0, TAU, 24, Color(0.22, 0.88, 1.0, 0.75), 1.8)
 
@@ -302,7 +316,24 @@ func _build_ui() -> void:
 	_radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	radar_holder.add_child(_radar)
 
-	# 4. Boss HP Bar (below Radar)
+	# 4A. Endless Wave Banner (below Radar)
+	_wave_panel = PanelContainer.new()
+	_wave_panel.anchor_left = 0.5
+	_wave_panel.anchor_right = 0.5
+	_wave_panel.anchor_top = 0.0
+	_wave_panel.offset_left = -225
+	_wave_panel.offset_right = 225
+	_wave_panel.offset_top = 148
+	_wave_panel.offset_bottom = 190
+	_wave_panel.visible = false
+	_wave_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_wave_panel.add_theme_stylebox_override("panel", UIThemeHelper.panel_style(Color(0.14, 0.06, 0.22, 0.92), Color(0.80, 0.40, 1.0), 12, 2))
+	_root.add_child(_wave_panel)
+
+	_wave_lbl = UIThemeHelper.make_lbl("الموجة 1", 16, Color(0.92, 0.78, 1.0), HORIZONTAL_ALIGNMENT_CENTER)
+	_wave_panel.add_child(_wave_lbl)
+
+	# 4. Boss HP Bar (below Radar / Wave Banner)
 	_boss_panel = PanelContainer.new()
 	_boss_panel.anchor_left = 0.5
 	_boss_panel.anchor_right = 0.5
@@ -377,6 +408,15 @@ func _on_active_boss_changed(boss: Node3D) -> void:
 	else:
 		_boss_panel.visible = false
 
+func update_wave_banner(active: bool, wave_num: int, remaining: int, best_wave: int) -> void:
+	if is_instance_valid(_wave_panel):
+		_wave_panel.visible = active
+		if active:
+			_wave_lbl.text = "الموجة %d  •  متبقي: %d  •  الأفضل: %d" % [wave_num, remaining, best_wave]
+	if is_instance_valid(_boss_panel):
+		_boss_panel.offset_top = 196 if active else 148
+		_boss_panel.offset_bottom = 252 if active else 204
+
 func show_toast(text: String, color: Color = Color.WHITE) -> void:
 	_toast_lbl.text = text
 	_toast_lbl.add_theme_color_override("font_color", color)
@@ -425,6 +465,7 @@ func _process(delta: float) -> void:
 		_touch_draw.dash_cd_sec = player.dash_cooldown_left
 		_touch_draw.dash_cd_ratio = player.dash_cooldown_left / maxf(0.01, player.dash_cooldown_max)
 		_touch_draw.nova_charge = player.special_charge
+		_touch_draw.auto_fire_on = GameState.auto_fire_enabled
 		_touch_draw.pulse_t += delta
 		_touch_draw.queue_redraw()
 
@@ -467,6 +508,16 @@ func _input(event: InputEvent) -> void:
 				elif st.position.distance_to(_touch_draw.nova_center) <= 60.0:
 					if is_instance_valid(player):
 						player.trigger_special()
+				elif st.position.distance_to(_touch_draw.auto_center) <= 46.0:
+					GameState.auto_fire_enabled = not GameState.auto_fire_enabled
+					GameState.save_game()
+					_touch_draw.auto_fire_on = GameState.auto_fire_enabled
+					_touch_draw.queue_redraw()
+					SoundFX.play("ui_click", -6.0)
+					GameState.toast_message.emit(
+						"الإطلاق التلقائي: مفعّل" if GameState.auto_fire_enabled else "الإطلاق التلقائي: متوقف",
+						Color(0.35, 1.0, 0.55) if GameState.auto_fire_enabled else Color(0.85, 0.85, 0.90)
+					)
 				elif st.position.distance_to(_touch_draw.fire_center) <= 95.0 and _aim_finger == -1:
 					_aim_finger = st.index
 					_aim_origin = _touch_draw.fire_center

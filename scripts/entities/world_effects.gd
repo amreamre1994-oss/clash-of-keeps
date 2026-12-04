@@ -233,16 +233,22 @@ static func spawn_damage_number(parent: Node, pos: Vector3, amount: int, is_crit
 	if not is_instance_valid(parent):
 		return
 	var lbl := Label3D.new()
-	lbl.text = ("+%d" % amount) if is_heal else str(amount)
+	if is_heal:
+		lbl.text = "+%d" % amount
+	elif is_crit:
+		lbl.text = "%d!" % amount
+	else:
+		lbl.text = str(amount)
 	lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	lbl.no_depth_test = true
-	lbl.font_size = 56 if is_crit else 44
+	lbl.font_size = 62 if is_crit else 44
 	lbl.outline_size = 12
 	lbl.outline_modulate = Color(0.05, 0.06, 0.10, 0.95)
 	if is_heal:
 		lbl.modulate = Color(0.32, 1.0, 0.52)
 	elif is_crit:
-		lbl.modulate = Color(1.0, 0.85, 0.15)
+		lbl.modulate = Color(1.0, 0.88, 0.16)
+		lbl.scale = Vector3.ONE * 1.38
 	else:
 		lbl.modulate = Color(1.0, 1.0, 1.0)
 	lbl.position = pos + Vector3(randf_range(-0.4, 0.4), 2.15, randf_range(-0.3, 0.3))
@@ -251,5 +257,52 @@ static func spawn_damage_number(parent: Node, pos: Vector3, amount: int, is_crit
 	var tw := lbl.create_tween()
 	tw.set_parallel(true)
 	tw.tween_property(lbl, "position:y", lbl.position.y + 1.45, 0.55).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if is_crit:
+		tw.tween_property(lbl, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(lbl, "modulate:a", 0.0, 0.55).set_delay(0.15)
 	tw.chain().tween_callback(lbl.queue_free)
+
+static func spawn_dash_wing_trail(parent: Node, pos: Vector3, facing_dir: Vector3, color: Color) -> void:
+	if not is_instance_valid(parent):
+		return
+	var fwd := Vector3(facing_dir.x, 0.0, facing_dir.z)
+	if fwd.length_squared() < 0.01:
+		fwd = Vector3.FORWARD
+	else:
+		fwd = fwd.normalized()
+	var right_v := Vector3(-fwd.z, 0.0, fwd.x).normalized()
+	var wing_col := Color(0.24, 0.92, 1.0).lerp(color, 0.35)
+
+	for side in [-0.68, 0.68]:
+		var trail := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.16, 0.12, 0.95)
+		trail.mesh = bm
+		var tmat := _unlit_solid(wing_col, 0.82)
+		trail.material_override = tmat
+		trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(trail)
+		trail.global_position = pos + Vector3(0, 1.55, 0) + right_v * side - fwd * 0.45
+		trail.look_at(trail.global_position + fwd, Vector3.UP)
+
+		var puff := Sprite3D.new()
+		puff.texture = AssetLibrary.get_tex("res://assets/textures/vfx_glow.png")
+		puff.pixel_size = 0.009
+		var pmat := _glow_mat(Color(1.0, 0.72, 0.22), 0.72, true)
+		puff.material_override = pmat
+		puff.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		parent.add_child(puff)
+		puff.global_position = pos + Vector3(0, 1.55, 0) + right_v * side - fwd * 0.25
+
+		var tw := trail.create_tween()
+		tw.set_parallel(true)
+		tw.tween_property(trail, "scale", Vector3(0.2, 0.2, 1.35), 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tw.tween_property(tmat, "albedo_color:a", 0.0, 0.26)
+		tw.tween_property(puff, "scale", Vector3.ONE * 0.25, 0.26)
+		tw.tween_property(pmat, "albedo_color:a", 0.0, 0.26)
+		tw.chain().tween_callback(func():
+			if is_instance_valid(trail):
+				trail.queue_free()
+			if is_instance_valid(puff):
+				puff.queue_free()
+		)

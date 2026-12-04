@@ -46,6 +46,7 @@ var _facing_dir: Vector3 = Vector3.FORWARD
 var _hub_heal_accum: float = 0.0
 var _shoot_anim_timer: float = 0.0
 var _recoil_z: float = 0.0
+var _dash_trail_accum: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -171,8 +172,10 @@ func trigger_dash() -> void:
 	_dash_time = DASH_DURATION
 	dash_cooldown_left = DASH_COOLDOWN
 	_invuln_time = max(_invuln_time, 0.34)
+	_dash_trail_accum = 0.0
 	SoundFX.play("dash", -6.0)
 	WorldEffects.spawn_hit_spark(get_parent(), global_position + Vector3(0, 0.7, 0), Color(0.25, 0.92, 1.0))
+	WorldEffects.spawn_dash_wing_trail(get_parent(), global_position, _dash_dir, Color(0.22, 0.90, 1.0))
 
 func trigger_special() -> void:
 	if special_charge < 100.0:
@@ -219,6 +222,10 @@ func _physics_process(delta: float) -> void:
 	if _dash_time > 0.0:
 		_dash_time -= delta
 		velocity = _dash_dir * DASH_SPEED
+		_dash_trail_accum += delta
+		if _dash_trail_accum >= 0.045:
+			_dash_trail_accum = 0.0
+			WorldEffects.spawn_dash_wing_trail(get_parent(), global_position, _dash_dir, Color(0.22, 0.90, 1.0))
 	else:
 		velocity = move_vec * BASE_SPEED
 	velocity.y = 0.0
@@ -237,7 +244,6 @@ func _physics_process(delta: float) -> void:
 			_hub_heal_accum -= h
 			GameState.heal(h)
 
-	var firing := aim_active or Input.is_action_pressed("fire")
 	if Input.is_action_just_pressed("dash"):
 		trigger_dash()
 	if Input.is_action_just_pressed("special"):
@@ -265,6 +271,9 @@ func _physics_process(delta: float) -> void:
 		_target_ring.visible = false
 		if move_vec.length_squared() > 0.04:
 			aim_dir = move_vec.normalized()
+
+	var auto_firing := GameState.auto_fire_enabled and current_zone != "hub" and is_instance_valid(locked_enemy) and target_dist <= w_range * 1.15
+	var firing := aim_active or Input.is_action_pressed("fire") or auto_firing
 
 	if firing:
 		var line_len := clampf(target_dist, 1.5, w_range) if is_instance_valid(locked_enemy) else (w_range * 0.65)
@@ -320,6 +329,8 @@ func _find_nearest_enemy(max_dist: float) -> Node3D:
 func _fire_weapon(dir: Vector3, wstats: Dictionary) -> void:
 	_shoot_anim_timer = 0.25
 	_recoil_z = 0.18
+	var is_crit := randf() < 0.18
+	var crit_mult := 1.75 if is_crit else 1.0
 	var count := int(wstats["proj_count"])
 	var spread := deg_to_rad(float(wstats["spread_deg"]))
 	var right_v := Vector3(-dir.z, 0.0, dir.x).normalized()
@@ -328,21 +339,21 @@ func _fire_weapon(dir: Vector3, wstats: Dictionary) -> void:
 
 	WorldEffects.spawn_muzzle_flash(get_parent(), muzzle, col)
 	SoundFX.play(str(wstats.get("sfx", "laser")), -8.0)
-	camera_shake = max(camera_shake, 0.08 if count == 1 else 0.13)
+	camera_shake = max(camera_shake, 0.16 if is_crit else (0.08 if count == 1 else 0.13))
 
 	if count == 2:
 		for side in [-0.24, 0.24]:
 			var off_dir := dir.rotated(Vector3.UP, side * 0.08)
-			_spawn_projectile(muzzle + right_v * side, off_dir, wstats)
+			_spawn_projectile(muzzle + right_v * side, off_dir, wstats, crit_mult, is_crit)
 	else:
 		for i in count:
 			var angle_off := 0.0
 			if count > 1:
 				angle_off = lerpf(-spread * 0.5, spread * 0.5, float(i) / float(count - 1))
 			var shot_dir := dir.rotated(Vector3.UP, angle_off)
-			_spawn_projectile(muzzle, shot_dir, wstats)
+			_spawn_projectile(muzzle, shot_dir, wstats, crit_mult, is_crit)
 
-func _spawn_projectile(pos: Vector3, dir: Vector3, wstats: Dictionary, dmg_mult: float = 1.0) -> void:
+func _spawn_projectile(pos: Vector3, dir: Vector3, wstats: Dictionary, dmg_mult: float = 1.0, is_crit: bool = false) -> void:
 	var p := Projectile.new()
 	p.setup(
 		pos,
@@ -355,7 +366,8 @@ func _spawn_projectile(pos: Vector3, dir: Vector3, wstats: Dictionary, dmg_mult:
 		bool(wstats["pierce"]),
 		float(wstats["aoe_radius"]),
 		float(wstats["proj_scale"]),
-		self
+		self,
+		is_crit
 	)
 	get_parent().add_child(p)
 
@@ -376,6 +388,7 @@ func take_damage(amount: float) -> void:
 func _on_defeated() -> void:
 	WorldEffects.spawn_explosion(get_parent(), global_position + Vector3(0, 0.8, 0), Color(0.25, 0.88, 1.0), 1.4)
 	SoundFX.play("explosion", -5.0)
+	get_tree().call_group("game_world_controller", "on_player_defeated")
 	GameState.toast_message.emit("تم إصلاح درعك وإعادتك إلى مدينة الآليين!", Color(1.0, 0.55, 0.25))
 	respawn_to_hub()
 

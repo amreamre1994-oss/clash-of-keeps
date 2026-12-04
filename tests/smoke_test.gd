@@ -1,7 +1,10 @@
 extends SceneTree
 
+var _failed: bool = false
+
 func _fail(msg: String) -> void:
 	printerr("SMOKE TEST FAILED: ", msg)
+	_failed = true
 	quit(1)
 
 func _initialize() -> void:
@@ -83,6 +86,9 @@ func _run_tests() -> void:
 			break
 	if boss_sentinel == null:
 		_fail("boss_sentinel not found in world")
+	var bs_anim := boss_sentinel.get("_anim") as AnimationPlayer
+	if bs_anim == null or bs_anim.get_animation_list().size() == 0:
+		_fail("Boss Atlas-09 model/animations failed to load")
 
 	var boss_pos := boss_sentinel.global_position
 	boss_sentinel.take_damage(9999.0, player)
@@ -173,6 +179,93 @@ func _run_tests() -> void:
 		_fail("Auto-aim did not lock onto nearest enemy (dot=%.3f, expected=%s, actual=%s)" % [actual_dir.dot(expected_dir), str(expected_dir), str(actual_dir)])
 	player.call("set_aim_input", false, Vector2.ZERO)
 
+	# 8. Pillars 1, 4 & 5: Wave Arena, New Models, Barrels, Chests, Music & Auto-Fire Persistence
+	if game_data.get_zone_at_position(Vector3(0.0, 0.0, 58.0)) != "wave_arena":
+		_fail("Wave Arena coordinate (0,0,58) did not resolve to wave_arena")
+	if get_nodes_in_group("hub_npcs").size() != 3:
+		_fail("Expected exactly 3 hub_npcs, got %d" % get_nodes_in_group("hub_npcs").size())
+
+	var commander_ok := false
+	for npc in get_nodes_in_group("hub_npcs"):
+		if str(npc.get("npc_role")) == "quest_commander":
+			var cmd_anim := npc.get("_anim") as AnimationPlayer
+			commander_ok = cmd_anim != null and cmd_anim.get_animation_list().size() > 0
+	if not commander_ok:
+		_fail("Commander Vanguard-07 model/animations failed to load")
+
+	var boss_ronin_ok := false
+	var boss_titan_ok := false
+	for e in get_nodes_in_group("enemies"):
+		var ba := e.get("_anim") as AnimationPlayer
+		if ba != null and ba.get_animation_list().size() > 0:
+			if str(e.get("enemy_id")) == "boss_stalker":
+				boss_ronin_ok = true
+			elif str(e.get("enemy_id")) == "boss_overlord":
+				boss_titan_ok = true
+	if not boss_ronin_ok or not boss_titan_ok:
+		_fail("Boss Ronin-04 or Titan-06 model/animations failed to load")
+
+	var barrels := get_nodes_in_group("destructibles")
+	if barrels.size() < 15:
+		_fail("Expected 15 EnergyBarrels, got %d" % barrels.size())
+	var first_barrel := barrels[0]
+	first_barrel.call("take_damage", 50.0, player, true)
+	if not bool(first_barrel.get("_exploded")):
+		_fail("EnergyBarrel did not explode on take_damage")
+	first_barrel.call("take_damage", 50.0, player, false)
+
+	var chests := get_nodes_in_group("chests")
+	if chests.size() < 6:
+		_fail("Expected 6 TreasureChests, got %d" % chests.size())
+	var scrap_before: int = int(game_state.scrap)
+	chests[0].call("_open_chest")
+	if int(game_state.scrap) <= scrap_before:
+		_fail("Opening TreasureChest did not award scrap")
+
+	var sfx := root.get_node_or_null("SoundFX")
+	if sfx == null:
+		_fail("SoundFX autoload missing")
+	sfx.call("set_music_state", "hub")
+	sfx.call("set_music_state", "combat")
+	sfx.call("set_music_state", "boss")
+	if str(sfx.get("_current_music_state")) != "boss":
+		_fail("SoundFX music state failed to switch to boss")
+	sfx.call("play", "crit", -5.0)
+	sfx.call("play", "wave_clear", -5.0)
+
+	player.global_position = Vector3(0.0, 0.0, 58.0)
+	player.current_zone = "wave_arena"
+	var wave_mgr := get_first_node_in_group("wave_arena_manager")
+	if wave_mgr == null:
+		_fail("WaveArenaManager node missing")
+	wave_mgr.call("start_wave_run")
+	await process_frame
+	await process_frame
+	if not bool(wave_mgr.get("wave_active")) or int(wave_mgr.get("current_wave")) != 1:
+		_fail("WaveArenaManager did not stay on wave 1 across frames (wave=%s)" % str(wave_mgr.get("current_wave")))
+	if int(wave_mgr.call("get_remaining_count")) < 4:
+		_fail("Wave 1 did not spawn expected enemies")
+	for bot in get_nodes_in_group("enemies"):
+		if is_instance_valid(bot) and bool(bot.get("wave_mode")):
+			bot.call("take_damage", 9999.0, player, true)
+	await process_frame
+	if int(game_state.best_wave) < 1:
+		_fail("Clearing Wave 1 did not increment GameState.best_wave")
+	wave_mgr.call("end_wave_run", "")
+	if bool(wave_mgr.get("wave_active")):
+		_fail("WaveArenaManager failed to stop cleanly on end_wave_run")
+
+	game_state.music_enabled = false
+	game_state.auto_fire_enabled = true
+	game_state.record_wave_cleared(4)
+	game_state.save_game(test_save)
+	game_state.music_enabled = true
+	game_state.auto_fire_enabled = false
+	game_state.best_wave = 0
+	game_state.load_game(test_save)
+	if game_state.music_enabled or not game_state.auto_fire_enabled or game_state.best_wave != 4:
+		_fail("Failed round-trip persistence for music_enabled/auto_fire_enabled/best_wave")
+
 	# Clean test save file & world tree
 	if FileAccess.file_exists(test_save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))
@@ -180,5 +273,8 @@ func _run_tests() -> void:
 	world.queue_free()
 	await process_frame
 
-	print("ALL SMOKE TESTS PASSED")
-	quit(0)
+	if _failed:
+		quit(1)
+	else:
+		print("ALL SMOKE TESTS PASSED")
+		quit(0)

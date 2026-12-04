@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://cympfu75e67wg"
-path="res://.godot/imported/boss_sentinel.glb-4232e9ba81675e2f9d875a1250f9f40d.scn"
+uid="uid://boc3x5l47smpw"
+path="res://.godot/imported/boss_stalker_ronin.glb-d4ded313fab633e8c32984cf37d7d6d4.scn"
 
 [deps]
 
-source_file="res://assets/models/bosses/boss_sentinel.glb"
-dest_files=["res://.godot/imported/boss_sentinel.glb-4232e9ba81675e2f9d875a1250f9f40d.scn"]
+source_file="res://assets/models/bosses/boss_stalker_ronin.glb"
+dest_files=["res://.godot/imported/boss_stalker_ronin.glb-d4ded313fab633e8c32984cf37d7d6d4.scn"]
 
 [params]
 
