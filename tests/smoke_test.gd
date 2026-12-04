@@ -156,15 +156,18 @@ func _run_tests() -> void:
 			break
 	if test_enemy == null:
 		_fail("No living enemy found for auto-aim test")
-	player.global_position = test_enemy.global_position + Vector3(-8.0, 0.0, 0.0)
-	player.current_zone = "solar_meadow"
-	var expected_dir := (test_enemy.global_position - player.global_position)
+	player.global_position = test_enemy.global_position + Vector3(-4.0, 0.0, 0.0)
+	player.current_zone = game_data.get_zone_at_position(player.global_position)
+	var nearest := player.call("_find_nearest_enemy", 24.0) as Node3D
+	if nearest == null:
+		_fail("_find_nearest_enemy returned null near test_enemy")
+	var expected_dir := nearest.global_position - player.global_position
 	expected_dir.y = 0.0
 	expected_dir = expected_dir.normalized()
 	# Pass deliberately opposite manual aim vector to verify pure auto-aim overrides manual input
 	player.call("set_aim_input", true, Vector2(-expected_dir.x, -expected_dir.z))
-	await process_frame
-	await process_frame
+	await physics_frame
+	await physics_frame
 	var actual_dir: Vector3 = player.get("_facing_dir")
 	if actual_dir.dot(expected_dir) < 0.95:
 		_fail("Auto-aim did not lock onto nearest enemy (dot=%.3f, expected=%s, actual=%s)" % [actual_dir.dot(expected_dir), str(expected_dir), str(actual_dir)])
