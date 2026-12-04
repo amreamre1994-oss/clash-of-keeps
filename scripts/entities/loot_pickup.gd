@@ -125,7 +125,8 @@ func _process(delta: float) -> void:
 		var diff := player.global_position - global_position
 		diff.y = 0.0
 		var dist := diff.length()
-		var magnet_range := 5.5 if is_boss_relic else 4.2
+		var bonus_mag := float(GameState.call("get_magnet_bonus_radius")) if GameState.has_method("get_magnet_bonus_radius") else 0.0
+		var magnet_range := (5.5 if is_boss_relic else 4.2) + bonus_mag
 		if dist < magnet_range and dist > 0.05:
 			var pull_speed := lerpf(7.0, 18.0, 1.0 - dist / magnet_range)
 			global_position += diff.normalized() * pull_speed * delta
@@ -142,8 +143,10 @@ func collect() -> void:
 	SoundFX.play("loot", -5.0)
 	match item_type:
 		"scrap":
-			GameState.add_scrap(amount)
-			GameState.toast_message.emit("+%d خردة" % amount, pickup_color)
+			var scrap_mult := float(GameState.call("get_scrap_bonus_multiplier")) if GameState.has_method("get_scrap_bonus_multiplier") else 1.0
+			var final_scrap := int(roundf(float(amount) * scrap_mult))
+			GameState.add_scrap(final_scrap)
+			GameState.toast_message.emit("+%d خردة" % final_scrap, pickup_color)
 		"material":
 			GameState.add_material(material_id, amount)
 			var mat_info: Dictionary = GameData.MATERIALS.get(material_id, {})

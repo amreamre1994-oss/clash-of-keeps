@@ -571,6 +571,69 @@ const QUESTS := {
 	}
 }
 
+const TALENT_ORDER := ["crit_core", "thruster_boost", "armor_plating", "loot_magnet", "nova_reactor", "fire_overclock"]
+
+const TALENTS := {
+	"crit_core": {
+		"id": "crit_core",
+		"name_ar": "نواة الضربة الحرجة",
+		"desc_ar": "لكل مستوى: +4% فرصة ضربة حرجة و +10% ضرر حرج",
+		"max_rank": 5,
+		"base_scrap": 60,
+		"step_scrap": 45,
+		"color": Color(1.0, 0.84, 0.20)
+	},
+	"thruster_boost": {
+		"id": "thruster_boost",
+		"name_ar": "معزّز المحركات والداش",
+		"desc_ar": "لكل مستوى: +6% سرعة حركة و -10% وقت انتظار الداش",
+		"max_rank": 5,
+		"base_scrap": 55,
+		"step_scrap": 40,
+		"color": Color(0.24, 0.90, 1.0)
+	},
+	"armor_plating": {
+		"id": "armor_plating",
+		"name_ar": "درع التيتانيوم والتجدد",
+		"desc_ar": "لكل مستوى: +25 صحة قصوى و +1.5 تجدد صحة/ث أثناء القتال",
+		"max_rank": 5,
+		"base_scrap": 50,
+		"step_scrap": 40,
+		"color": Color(0.32, 0.96, 0.52)
+	},
+	"loot_magnet": {
+		"id": "loot_magnet",
+		"name_ar": "مغناطيس الغنائم المتقدم",
+		"desc_ar": "لكل مستوى: +2.2م مدى سحب الغنائم و +8% خردة إضافية",
+		"max_rank": 5,
+		"base_scrap": 45,
+		"step_scrap": 35,
+		"color": Color(0.84, 0.44, 1.0)
+	},
+	"nova_reactor": {
+		"id": "nova_reactor",
+		"name_ar": "مفاعل النوفا الفائق",
+		"desc_ar": "لكل مستوى: +18% شحن النوفا، +15% ضرر، و +0.8م مدى",
+		"max_rank": 5,
+		"base_scrap": 65,
+		"step_scrap": 45,
+		"color": Color(1.0, 0.42, 0.22)
+	},
+	"fire_overclock": {
+		"id": "fire_overclock",
+		"name_ar": "مسرّع إطلاق النار",
+		"desc_ar": "لكل مستوى: +7% سرعة إطلاق نار و +5% ضرر سلاح إضافي",
+		"max_rank": 5,
+		"base_scrap": 75,
+		"step_scrap": 55,
+		"color": Color(1.0, 0.34, 0.48)
+	}
+}
+
+static func talent_scrap_cost(talent_id: String, current_rank: int) -> int:
+	var t: Dictionary = TALENTS.get(talent_id, TALENTS["crit_core"])
+	return int(t["base_scrap"]) + maxi(0, current_rank) * int(t["step_scrap"])
+
 static func xp_required_for_level(lvl: int) -> int:
 	return 90 + (lvl - 1) * 85 + (lvl - 1) * (lvl - 1) * 20
 

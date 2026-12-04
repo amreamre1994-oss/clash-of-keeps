@@ -11,6 +11,7 @@ var _hud: GameHUD
 var _quest_dlg: QuestDialog
 var _forge_dlg: ForgeDialog
 var _inv_dlg: InventoryDialog
+var _talents_dlg: TalentsDialog
 var _menu_dlg: MenuDialog
 var _wave_mgr: WaveArenaManager
 var _preview_cam_lock: bool = false
@@ -29,6 +30,8 @@ func _sync_ota_autoloads() -> void:
 		or not ("auto_fire_enabled" in gs) \
 		or not ("music_enabled" in gs) \
 		or not ("best_wave" in gs) \
+		or not ("talents" in gs) \
+		or not gs.has_method("upgrade_talent") \
 		or not gs.has_method("record_wave_cleared") \
 		or not sfx.has_method("set_music_state")
 	if not needs_sync:
@@ -147,6 +150,7 @@ func _setup_ui() -> void:
 	_hud.interact_requested.connect(_on_hud_interact)
 	_hud.open_quests_requested.connect(_open_quest_dialog)
 	_hud.open_inventory_requested.connect(_open_inventory_dialog)
+	_hud.open_talents_requested.connect(_open_talents_dialog)
 	_hud.open_menu_requested.connect(_open_menu_dialog)
 	_hud.recall_hub_requested.connect(_recall_to_hub)
 	if is_instance_valid(_wave_mgr) and _hud.has_method("update_wave_banner"):
@@ -163,7 +167,11 @@ func _setup_ui() -> void:
 	modal_layer.add_child(_forge_dlg)
 
 	_inv_dlg = InventoryDialog.new()
+	_inv_dlg.open_talents_requested.connect(_open_talents_dialog)
 	modal_layer.add_child(_inv_dlg)
+
+	_talents_dlg = TalentsDialog.new()
+	modal_layer.add_child(_talents_dlg)
 
 	_menu_dlg = MenuDialog.new()
 	_menu_dlg.recall_hub_requested.connect(_recall_to_hub)
@@ -202,7 +210,7 @@ func _process(delta: float) -> void:
 		else:
 			SoundFX.set_music_state("combat")
 
-	var any_open := _quest_dlg.visible or _forge_dlg.visible or _inv_dlg.visible or _menu_dlg.visible
+	var any_open := _quest_dlg.visible or _forge_dlg.visible or _inv_dlg.visible or _talents_dlg.visible or _menu_dlg.visible
 	_hud.modal_open = any_open
 
 func _on_hud_interact() -> void:
@@ -228,6 +236,7 @@ func _close_all_dialogs() -> void:
 	_quest_dlg.close_dialog()
 	_forge_dlg.close_dialog()
 	_inv_dlg.close_dialog()
+	_talents_dlg.close_dialog()
 	_menu_dlg.close_dialog()
 
 func _open_quest_dialog() -> void:
@@ -241,6 +250,10 @@ func _open_forge_dialog() -> void:
 func _open_inventory_dialog() -> void:
 	_close_all_dialogs()
 	_inv_dlg.open_dialog()
+
+func _open_talents_dialog() -> void:
+	_close_all_dialogs()
+	_talents_dlg.open_dialog()
 
 func _open_menu_dialog() -> void:
 	_close_all_dialogs()
@@ -375,5 +388,25 @@ func _run_capture_preview() -> void:
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_wave_arena.png")
 	_player.set_aim_input(false, Vector2.ZERO)
 	_wave_mgr.end_wave_run("")
+
+	# 6. Hero Core Talents Tree UI Screenshot
+	var old_scrap: int = GameState.scrap
+	var old_pts: int = GameState.talent_points
+	var old_talents: Dictionary = GameState.talents.duplicate()
+	GameState.scrap = 180
+	GameState.talent_points = 1
+	GameState.talents = {"crit_core": 2, "thruster_boost": 1, "armor_plating": 1}
+	GameState.max_hp = GameState.get_computed_max_hp()
+	GameState.stats_changed.emit()
+	_open_talents_dialog()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_talents.png")
+	_close_all_dialogs()
+	GameState.scrap = old_scrap
+	GameState.talent_points = old_pts
+	GameState.talents = old_talents
+	GameState.max_hp = GameState.get_computed_max_hp()
+	GameState.stats_changed.emit()
 
 	get_tree().quit(0)

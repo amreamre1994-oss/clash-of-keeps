@@ -47,6 +47,7 @@ var _hub_heal_accum: float = 0.0
 var _shoot_anim_timer: float = 0.0
 var _recoil_z: float = 0.0
 var _dash_trail_accum: float = 0.0
+var _combat_regen_accum: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -170,7 +171,9 @@ func trigger_dash() -> void:
 		dir = _facing_dir
 	_dash_dir = dir.normalized()
 	_dash_time = DASH_DURATION
-	dash_cooldown_left = DASH_COOLDOWN
+	var cd_mult := float(GameState.call("get_dash_cooldown_multiplier")) if GameState.has_method("get_dash_cooldown_multiplier") else 1.0
+	dash_cooldown_max = DASH_COOLDOWN * cd_mult
+	dash_cooldown_left = dash_cooldown_max
 	_invuln_time = max(_invuln_time, 0.34)
 	_dash_trail_accum = 0.0
 	SoundFX.play("dash", -6.0)
@@ -182,22 +185,24 @@ func trigger_special() -> void:
 		return
 	special_charge = 0.0
 	var wstats := GameState.get_current_weapon_stats()
-	var nova_dmg := maxf(85.0, float(wstats["damage"]) * 3.2)
+	var nova_dmg_mult := float(GameState.call("get_nova_damage_multiplier")) if GameState.has_method("get_nova_damage_multiplier") else 1.0
+	var nova_rad := 9.5 + (float(GameState.call("get_nova_bonus_radius")) if GameState.has_method("get_nova_bonus_radius") else 0.0)
+	var nova_dmg := maxf(85.0, float(wstats["damage"]) * 3.2) * nova_dmg_mult
 	var col: Color = wstats["color"]
 	SoundFX.play("nova", -4.0)
 	camera_shake = max(camera_shake, 0.45)
-	WorldEffects.spawn_nova_ring(get_parent(), global_position, 9.5, col)
+	WorldEffects.spawn_nova_ring(get_parent(), global_position, nova_rad, col)
 
 	for node in get_tree().get_nodes_in_group("enemies"):
 		if is_instance_valid(node) and node.has_method("take_damage"):
 			var d := Vector2(node.global_position.x - global_position.x, node.global_position.z - global_position.z).length()
-			if d <= 9.5:
+			if d <= nova_rad:
 				node.take_damage(nova_dmg, self)
 
 	for i in 12:
 		var ang := float(i) / 12.0 * TAU
 		var dir := Vector3(cos(ang), 0.0, sin(ang))
-		_spawn_projectile(global_position + Vector3(0, 1.0, 0) + dir * 0.7, dir, wstats, 0.65)
+		_spawn_projectile(global_position + Vector3(0, 1.0, 0) + dir * 0.7, dir, wstats, 0.65 * nova_dmg_mult)
 
 func _get_move_vector_3d() -> Vector3:
 	var kb := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -207,12 +212,15 @@ func _get_move_vector_3d() -> Vector3:
 	return Vector3(combined.x, 0.0, combined.y)
 
 func _physics_process(delta: float) -> void:
+	var cd_mult := float(GameState.call("get_dash_cooldown_multiplier")) if GameState.has_method("get_dash_cooldown_multiplier") else 1.0
+	dash_cooldown_max = DASH_COOLDOWN * cd_mult
 	dash_cooldown_left = max(0.0, dash_cooldown_left - delta)
 	_fire_cd = max(0.0, _fire_cd - delta)
 	_invuln_time = max(0.0, _invuln_time - delta)
 	_shoot_anim_timer = max(0.0, _shoot_anim_timer - delta)
 	camera_shake = max(0.0, camera_shake - delta * 1.8)
-	special_charge = min(100.0, special_charge + delta * 3.0)
+	var nova_chg_mult := float(GameState.call("get_nova_charge_multiplier")) if GameState.has_method("get_nova_charge_multiplier") else 1.0
+	special_charge = min(100.0, special_charge + delta * 3.0 * nova_chg_mult)
 
 	_recoil_z = lerpf(_recoil_z, 0.0, minf(1.0, delta * 14.0))
 	if is_instance_valid(_weapon_mount):
@@ -227,7 +235,8 @@ func _physics_process(delta: float) -> void:
 			_dash_trail_accum = 0.0
 			WorldEffects.spawn_dash_wing_trail(get_parent(), global_position, _dash_dir, Color(0.22, 0.90, 1.0))
 	else:
-		velocity = move_vec * BASE_SPEED
+		var spd_mult := float(GameState.call("get_move_speed_multiplier")) if GameState.has_method("get_move_speed_multiplier") else 1.0
+		velocity = move_vec * (BASE_SPEED * spd_mult)
 	velocity.y = 0.0
 	move_and_slide()
 	position.y = 0.0
@@ -243,6 +252,14 @@ func _physics_process(delta: float) -> void:
 			var h := floorf(_hub_heal_accum)
 			_hub_heal_accum -= h
 			GameState.heal(h)
+	elif current_zone != "hub" and GameState.hp < GameState.max_hp:
+		var combat_regen := float(GameState.call("get_combat_hp_regen")) if GameState.has_method("get_combat_hp_regen") else 0.0
+		if combat_regen > 0.0:
+			_combat_regen_accum += delta * combat_regen
+			if _combat_regen_accum >= 1.0:
+				var hr := floorf(_combat_regen_accum)
+				_combat_regen_accum -= hr
+				GameState.heal(hr)
 
 	if Input.is_action_just_pressed("dash"):
 		trigger_dash()
@@ -329,8 +346,10 @@ func _find_nearest_enemy(max_dist: float) -> Node3D:
 func _fire_weapon(dir: Vector3, wstats: Dictionary) -> void:
 	_shoot_anim_timer = 0.25
 	_recoil_z = 0.18
-	var is_crit := randf() < 0.18
-	var crit_mult := 1.75 if is_crit else 1.0
+	var crit_chance := float(GameState.call("get_crit_chance")) if GameState.has_method("get_crit_chance") else 0.18
+	var crit_bonus := float(GameState.call("get_crit_multiplier")) if GameState.has_method("get_crit_multiplier") else 1.75
+	var is_crit := randf() < crit_chance
+	var crit_mult := crit_bonus if is_crit else 1.0
 	var count := int(wstats["proj_count"])
 	var spread := deg_to_rad(float(wstats["spread_deg"]))
 	var right_v := Vector3(-dir.z, 0.0, dir.x).normalized()
@@ -372,7 +391,8 @@ func _spawn_projectile(pos: Vector3, dir: Vector3, wstats: Dictionary, dmg_mult:
 	get_parent().add_child(p)
 
 func on_hit_enemy() -> void:
-	special_charge = min(100.0, special_charge + 9.5)
+	var nova_chg_mult := float(GameState.call("get_nova_charge_multiplier")) if GameState.has_method("get_nova_charge_multiplier") else 1.0
+	special_charge = min(100.0, special_charge + 9.5 * nova_chg_mult)
 
 func take_damage(amount: float) -> void:
 	if _invuln_time > 0.0 or current_zone == "hub":

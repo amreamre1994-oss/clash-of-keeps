@@ -4,6 +4,7 @@ extends CanvasLayer
 signal interact_requested
 signal open_quests_requested
 signal open_inventory_requested
+signal open_talents_requested
 signal open_menu_requested
 signal recall_hub_requested
 
@@ -14,6 +15,7 @@ var modal_open: bool = false
 var _root: Control
 var _touch_draw: TouchPadOverlay
 var _radar: RadarOverlay
+var _talents_btn: Button
 
 # Top-Right Hero Card
 var _lvl_lbl: Label
@@ -277,25 +279,29 @@ func _build_ui() -> void:
 	quick_row.anchor_left = 0.0
 	quick_row.anchor_top = 0.0
 	quick_row.offset_left = 14
-	quick_row.offset_right = 360
+	quick_row.offset_right = 468
 	quick_row.offset_top = 120
 	quick_row.offset_bottom = 158
-	quick_row.add_theme_constant_override("separation", 8)
+	quick_row.add_theme_constant_override("separation", 6)
 	_root.add_child(quick_row)
 
-	var menu_btn := UIThemeHelper.make_btn("القائمة", Color(0.16, 0.22, 0.34, 0.9), Color(0.45, 0.65, 0.90), Vector2(88, 36), 15)
+	var menu_btn := UIThemeHelper.make_btn("القائمة", Color(0.16, 0.22, 0.34, 0.9), Color(0.45, 0.65, 0.90), Vector2(80, 36), 14)
 	menu_btn.pressed.connect(func(): open_menu_requested.emit())
 	quick_row.add_child(menu_btn)
 
-	var inv_btn := UIThemeHelper.make_btn("الحقيبة", Color(0.14, 0.38, 0.32, 0.9), Color(0.35, 0.92, 0.62), Vector2(88, 36), 15)
+	var inv_btn := UIThemeHelper.make_btn("الحقيبة", Color(0.14, 0.38, 0.32, 0.9), Color(0.35, 0.92, 0.62), Vector2(80, 36), 14)
 	inv_btn.pressed.connect(func(): open_inventory_requested.emit())
 	quick_row.add_child(inv_btn)
 
-	var quests_btn := UIThemeHelper.make_btn("المهام", Color(0.14, 0.36, 0.62, 0.9), Color(0.32, 0.85, 1.0), Vector2(84, 36), 15)
+	_talents_btn = UIThemeHelper.make_btn("التطوير", Color(0.16, 0.40, 0.68, 0.92), Color(0.34, 0.90, 1.0), Vector2(102, 36), 14)
+	_talents_btn.pressed.connect(func(): open_talents_requested.emit())
+	quick_row.add_child(_talents_btn)
+
+	var quests_btn := UIThemeHelper.make_btn("المهام", Color(0.14, 0.36, 0.62, 0.9), Color(0.32, 0.85, 1.0), Vector2(78, 36), 14)
 	quests_btn.pressed.connect(func(): open_quests_requested.emit())
 	quick_row.add_child(quests_btn)
 
-	var hub_btn := UIThemeHelper.make_btn("المدينة", Color(0.42, 0.28, 0.56, 0.9), Color(0.75, 0.52, 1.0), Vector2(84, 36), 15)
+	var hub_btn := UIThemeHelper.make_btn("المدينة", Color(0.42, 0.28, 0.56, 0.9), Color(0.75, 0.52, 1.0), Vector2(78, 36), 14)
 	hub_btn.pressed.connect(func(): recall_hub_requested.emit())
 	quick_row.add_child(hub_btn)
 
@@ -426,6 +432,9 @@ func show_toast(text: String, color: Color = Color.WHITE) -> void:
 func _refresh_all() -> void:
 	_lvl_lbl.text = "المستوى %d" % GameState.level
 	_scrap_lbl.text = "خردة: %d" % GameState.scrap
+	if is_instance_valid(_talents_btn):
+		var t_pts := int(GameState.get("talent_points"))
+		_talents_btn.text = ("التطوير (+%d)" % t_pts) if t_pts > 0 else "التطوير"
 	_hp_bar.max_value = GameState.max_hp
 	_hp_bar.value = GameState.hp
 	_hp_lbl.text = "%d / %d" % [int(ceil(GameState.hp)), int(round(GameState.max_hp))]

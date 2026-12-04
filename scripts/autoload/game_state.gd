@@ -25,6 +25,8 @@ var sfx_enabled: bool = true
 var music_enabled: bool = true
 var auto_fire_enabled: bool = false
 var best_wave: int = 0
+var talents: Dictionary = {}
+var talent_points: int = 0
 
 func _ready() -> void:
 	load_game()
@@ -40,11 +42,12 @@ func add_xp(amount: int) -> void:
 	while xp >= get_xp_to_next():
 		xp -= get_xp_to_next()
 		level += 1
-		max_hp = GameData.max_hp_for_level(level)
+		talent_points += 1
+		max_hp = get_computed_max_hp()
 		hp = max_hp
 		leveled = true
 		level_up.emit(level)
-		toast_message.emit("ارتقيت إلى المستوى %d!" % level, Color(1.0, 0.85, 0.2))
+		toast_message.emit("ارتقيت إلى المستوى %d! +1 نقطة تطوير" % level, Color(1.0, 0.85, 0.2))
 	if leveled:
 		SoundFX.play("level_up")
 	stats_changed.emit()
@@ -265,7 +268,92 @@ func equip_weapon(weapon_id: String) -> bool:
 
 func get_current_weapon_stats() -> Dictionary:
 	var wlvl := int(owned_weapons.get(equipped_weapon_id, 1))
-	return GameData.weapon_stats(equipped_weapon_id, wlvl, level)
+	var stats := GameData.weapon_stats(equipped_weapon_id, wlvl, level)
+	stats["damage"] = round(float(stats["damage"]) * get_talent_damage_multiplier())
+	stats["cooldown"] = maxf(0.10, float(stats["cooldown"]) / get_fire_rate_multiplier())
+	return stats
+
+func get_talent_rank(talent_id: String) -> int:
+	return maxi(0, int(talents.get(talent_id, 0)))
+
+func get_total_talent_ranks() -> int:
+	var total := 0
+	for tid in GameData.TALENT_ORDER:
+		total += get_talent_rank(tid)
+	return total
+
+func can_upgrade_talent(talent_id: String) -> bool:
+	if not GameData.TALENTS.has(talent_id):
+		return false
+	var t: Dictionary = GameData.TALENTS[talent_id]
+	var cur := get_talent_rank(talent_id)
+	if cur >= int(t["max_rank"]):
+		return false
+	if talent_points > 0:
+		return true
+	return scrap >= GameData.talent_scrap_cost(talent_id, cur)
+
+func upgrade_talent(talent_id: String) -> bool:
+	if not can_upgrade_talent(talent_id):
+		return false
+	var cur := get_talent_rank(talent_id)
+	if talent_points > 0:
+		talent_points -= 1
+	else:
+		scrap -= GameData.talent_scrap_cost(talent_id, cur)
+	talents[talent_id] = cur + 1
+	max_hp = get_computed_max_hp()
+	if talent_id == "armor_plating":
+		hp = minf(max_hp, hp + 25.0)
+	else:
+		hp = minf(max_hp, hp)
+	SoundFX.play("level_up")
+	var tname: String = GameData.TALENTS[talent_id]["name_ar"]
+	toast_message.emit("تم تطوير %s إلى المستوى %d!" % [tname, cur + 1], GameData.TALENTS[talent_id]["color"])
+	stats_changed.emit()
+	weapon_changed.emit()
+	inventory_changed.emit()
+	save_game()
+	return true
+
+func get_computed_max_hp() -> float:
+	return GameData.max_hp_for_level(level) + float(get_talent_rank("armor_plating")) * 25.0
+
+func get_combat_hp_regen() -> float:
+	return float(get_talent_rank("armor_plating")) * 1.5
+
+func get_crit_chance() -> float:
+	return minf(0.65, 0.18 + float(get_talent_rank("crit_core")) * 0.04)
+
+func get_crit_multiplier() -> float:
+	return 1.75 + float(get_talent_rank("crit_core")) * 0.10
+
+func get_move_speed_multiplier() -> float:
+	return 1.0 + float(get_talent_rank("thruster_boost")) * 0.06
+
+func get_dash_cooldown_multiplier() -> float:
+	return maxf(0.45, 1.0 - float(get_talent_rank("thruster_boost")) * 0.10)
+
+func get_magnet_bonus_radius() -> float:
+	return float(get_talent_rank("loot_magnet")) * 2.2
+
+func get_scrap_bonus_multiplier() -> float:
+	return 1.0 + float(get_talent_rank("loot_magnet")) * 0.08
+
+func get_nova_charge_multiplier() -> float:
+	return 1.0 + float(get_talent_rank("nova_reactor")) * 0.18
+
+func get_nova_damage_multiplier() -> float:
+	return 1.0 + float(get_talent_rank("nova_reactor")) * 0.15
+
+func get_nova_bonus_radius() -> float:
+	return float(get_talent_rank("nova_reactor")) * 0.8
+
+func get_fire_rate_multiplier() -> float:
+	return 1.0 + float(get_talent_rank("fire_overclock")) * 0.07
+
+func get_talent_damage_multiplier() -> float:
+	return 1.0 + float(get_talent_rank("fire_overclock")) * 0.05
 
 func record_wave_cleared(wave_num: int) -> void:
 	if wave_num > best_wave:
@@ -289,7 +377,9 @@ func save_game(path: String = SAVE_PATH) -> void:
 		"sfx_enabled": sfx_enabled,
 		"music_enabled": music_enabled,
 		"auto_fire_enabled": auto_fire_enabled,
-		"best_wave": best_wave
+		"best_wave": best_wave,
+		"talents": talents,
+		"talent_points": talent_points
 	}
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f:
@@ -298,7 +388,7 @@ func save_game(path: String = SAVE_PATH) -> void:
 
 func load_game(path: String = SAVE_PATH) -> void:
 	if not FileAccess.file_exists(path):
-		max_hp = GameData.max_hp_for_level(level)
+		max_hp = get_computed_max_hp()
 		hp = max_hp
 		return
 	var f := FileAccess.open(path, FileAccess.READ)
@@ -310,8 +400,6 @@ func load_game(path: String = SAVE_PATH) -> void:
 		return
 	level = max(1, int(parsed.get("level", 1)))
 	xp = max(0, int(parsed.get("xp", 0)))
-	max_hp = GameData.max_hp_for_level(level)
-	hp = clamp(float(parsed.get("hp", max_hp)), 1.0, max_hp)
 	scrap = max(0, int(parsed.get("scrap", 50)))
 	materials = parsed.get("materials", {}).duplicate()
 	var loaded_weapons: Dictionary = parsed.get("owned_weapons", {"plasma_pistol": 1})
@@ -331,13 +419,29 @@ func load_game(path: String = SAVE_PATH) -> void:
 	music_enabled = bool(parsed.get("music_enabled", true))
 	auto_fire_enabled = bool(parsed.get("auto_fire_enabled", false))
 	best_wave = maxi(0, int(parsed.get("best_wave", 0)))
+	if parsed.has("talents") and typeof(parsed["talents"]) == TYPE_DICTIONARY:
+		talents = {}
+		for tk in parsed["talents"].keys():
+			talents[tk] = maxi(0, int(parsed["talents"][tk]))
+	else:
+		talents = {}
+	if parsed.has("talent_points"):
+		talent_points = maxi(0, int(parsed.get("talent_points", 0)))
+	elif not parsed.has("talents"):
+		talent_points = maxi(0, level - 1)
+	else:
+		talent_points = 0
+	max_hp = get_computed_max_hp()
+	hp = clamp(float(parsed.get("hp", max_hp)), 1.0, max_hp)
 
 func reset_save(path: String = SAVE_PATH) -> void:
 	if FileAccess.file_exists(path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	level = 1
 	xp = 0
-	max_hp = GameData.max_hp_for_level(1)
+	talents = {}
+	talent_points = 0
+	max_hp = get_computed_max_hp()
 	hp = max_hp
 	scrap = 50
 	materials = {}

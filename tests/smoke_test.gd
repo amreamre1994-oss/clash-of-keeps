@@ -266,6 +266,62 @@ func _run_tests() -> void:
 	if game_state.music_enabled or not game_state.auto_fire_enabled or game_state.best_wave != 4:
 		_fail("Failed round-trip persistence for music_enabled/auto_fire_enabled/best_wave")
 
+	# 9. Core Upgrades / Talents Tree verification
+	var prev_tpts: int = int(game_state.talent_points)
+	game_state.add_xp(1000)
+	if int(game_state.talent_points) <= prev_tpts:
+		_fail("Level-up did not grant talent_points")
+
+	var free_pts_before: int = int(game_state.talent_points)
+	var free_scrap_before: int = int(game_state.scrap)
+	if not game_state.upgrade_talent("crit_core"):
+		_fail("Failed upgrading crit_core using free talent point")
+	if int(game_state.talent_points) != free_pts_before - 1 or int(game_state.scrap) != free_scrap_before:
+		_fail("Free talent point upgrade did not decrement talent_points or spent scrap unexpectedly")
+	if int(game_state.get_talent_rank("crit_core")) != 1 or float(game_state.get_crit_chance()) < 0.219 or float(game_state.get_crit_multiplier()) < 1.84:
+		_fail("crit_core rank 1 bonuses mismatch")
+
+	game_state.talent_points = 0
+	game_state.add_scrap(2000)
+	for tid in ["armor_plating", "thruster_boost", "loot_magnet", "nova_reactor", "fire_overclock"]:
+		if not game_state.upgrade_talent(tid):
+			_fail("Failed upgrading talent %s with scrap" % tid)
+
+	var base_max_hp: float = float(game_data.max_hp_for_level(int(game_state.level)))
+	if float(game_state.get_computed_max_hp()) < base_max_hp + 24.5 or float(game_state.get_combat_hp_regen()) < 1.49:
+		_fail("armor_plating max HP or combat regen mismatch")
+	if float(game_state.get_move_speed_multiplier()) < 1.05 or float(game_state.get_dash_cooldown_multiplier()) > 0.91:
+		_fail("thruster_boost speed or dash cooldown mismatch")
+	if float(game_state.get_magnet_bonus_radius()) < 2.1 or float(game_state.get_scrap_bonus_multiplier()) < 1.07:
+		_fail("loot_magnet radius or scrap multiplier mismatch")
+	if float(game_state.get_nova_charge_multiplier()) < 1.17 or float(game_state.get_nova_damage_multiplier()) < 1.14:
+		_fail("nova_reactor charge or damage multiplier mismatch")
+	if float(game_state.get_fire_rate_multiplier()) < 1.06 or float(game_state.get_talent_damage_multiplier()) < 1.04:
+		_fail("fire_overclock fire rate or damage multiplier mismatch")
+
+	var cur_w_id: String = str(game_state.equipped_weapon_id)
+	var cur_w_lvl: int = int(game_state.owned_weapons.get(cur_w_id, 1))
+	var unscaled_ws: Dictionary = game_data.weapon_stats(cur_w_id, cur_w_lvl, int(game_state.level))
+	var scaled_ws: Dictionary = game_state.get_current_weapon_stats()
+	if float(scaled_ws["cooldown"]) >= float(unscaled_ws["cooldown"]) or float(scaled_ws["damage"]) <= float(unscaled_ws["damage"]):
+		_fail("Weapon stats did not reflect fire_overclock talent bonuses")
+
+	game_state.talent_points = 3
+	game_state.save_game(test_save)
+	game_state.talents = {}
+	game_state.talent_points = 0
+	game_state.load_game(test_save)
+	if int(game_state.get_talent_rank("crit_core")) != 1 or int(game_state.talent_points) != 3:
+		_fail("Failed round-trip persistence for talents/talent_points")
+
+	world.call("_open_talents_dialog")
+	var tdlg: Control = world.get("_talents_dlg") as Control
+	if tdlg == null or not tdlg.visible:
+		_fail("TalentsDialog failed to open")
+	world.call("_close_all_dialogs")
+	if tdlg.visible:
+		_fail("TalentsDialog failed to close")
+
 	# Clean test save file & world tree
 	if FileAccess.file_exists(test_save):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))
