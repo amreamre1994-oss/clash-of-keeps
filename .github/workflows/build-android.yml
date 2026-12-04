@@ -52,14 +52,16 @@ jobs:
 
       - name: Import Project & Run Smoke Tests
         run: |
-          ~/.local/godot/godot --headless --path . --import
+          sudo apt-get update && sudo apt-get install -y xvfb libgl1-mesa-dri
+          xvfb-run -a ~/.local/godot/godot --path . --import --rendering-driver opengl3
+          xvfb-run -a ~/.local/godot/godot --path . --import --rendering-driver opengl3
           ~/.local/godot/godot --headless --path . --script res://tests/smoke_test.gd
 
       - name: Export Android APK & OTA PCK
         run: |
           mkdir -p build
-          ~/.local/godot/godot --headless --path . --export-pack "Android" build/mecha-haven.pck
-          ~/.local/godot/godot --headless --path . --export-debug "Android" build/mecha-haven-debug.apk
+          xvfb-run -a ~/.local/godot/godot --path . --rendering-driver opengl3 --export-pack "Android" build/mecha-haven.pck
+          xvfb-run -a ~/.local/godot/godot --path . --rendering-driver opengl3 --export-debug "Android" build/mecha-haven-debug.apk
 
       - name: Upload Build Artifacts
         uses: actions/upload-artifact@v4
