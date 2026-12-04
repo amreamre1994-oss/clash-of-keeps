@@ -6,151 +6,230 @@ static func build_world(parent: Node3D) -> Dictionary:
 	env_root.name = "EnvironmentGeometry"
 	parent.add_child(env_root)
 
-	# 1. Base ground planes for each zone
-	_add_floor(env_root, Vector3(0, -0.1, 0), Vector2(210, 210), Color(0.24, 0.56, 0.22), 0.90) # Outer lush meadow green
-	_add_floor(env_root, Vector3(60, -0.05, 0), Vector2(68, 92), Color(0.26, 0.62, 0.24), 0.88) # Solar Meadow
-	_add_floor(env_root, Vector3(0, -0.04, -61), Vector2(88, 68), Color(0.68, 0.50, 0.32), 0.88) # Crystal Canyon sandstone
-	_add_floor(env_root, Vector3(-60, -0.04, 0), Vector2(68, 92), Color(0.15, 0.16, 0.22), 0.70) # Crimson Reactor dark metal
+	# 1. Stylized Ground Planes (single-pass shader with balanced daylight tints)
+	_add_textured_floor(env_root, Vector3(0, -0.10, 0), Vector2(220, 220), "res://assets/textures/ground_grass.png", 18.0, Color(1.0, 1.0, 0.96))
+	_add_textured_floor(env_root, Vector3(60, -0.04, 0), Vector2(68, 92), "res://assets/textures/ground_grass.png", 16.0, Color(1.0, 1.0, 0.96))
+	_add_textured_floor(env_root, Vector3(0, -0.03, -61), Vector2(88, 68), "res://assets/textures/ground_sand.png", 15.0, Color(0.92, 0.84, 0.72))
+	_add_textured_floor(env_root, Vector3(-60, -0.03, 0), Vector2(68, 92), "res://assets/textures/ground_reactor.png", 12.0, Color(0.86, 0.88, 0.96))
 
-	# 2. Hub City Stone Plaza (0, 0)
+	# 2. Hub City Sculpted Cobblestone Plaza (0, 0)
 	var hub_plaza := MeshInstance3D.new()
 	var cyl := CylinderMesh.new()
-	cyl.top_radius = 26.0
-	cyl.bottom_radius = 26.5
-	cyl.height = 0.22
-	cyl.radial_segments = 16
+	cyl.top_radius = 26.5
+	cyl.bottom_radius = 27.0
+	cyl.height = 0.16
+	cyl.radial_segments = 24
 	hub_plaza.mesh = cyl
-	hub_plaza.material_override = MechaMeshFactory.mat(Color(0.36, 0.41, 0.49), Color.BLACK, 0.0, 0.95, 0.0, 0.0)
+	hub_plaza.material_override = _textured_mat("res://assets/textures/ground_stone.png", 7.2, Color(0.86, 0.82, 0.74))
 	hub_plaza.position = Vector3(0, -0.02, 0)
+	hub_plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	env_root.add_child(hub_plaza)
 
-	# Inner bright tiled courtyard ring
-	var hub_inner := MeshInstance3D.new()
-	var icyl := CylinderMesh.new()
-	icyl.top_radius = 15.5
-	icyl.bottom_radius = 15.5
-	icyl.height = 0.24
-	icyl.radial_segments = 16
-	hub_inner.mesh = icyl
-	hub_inner.material_override = MechaMeshFactory.mat(Color(0.48, 0.53, 0.60), Color.BLACK, 0.0, 0.95, 0.0, 0.0)
-	hub_inner.position = Vector3(0, 0.0, 0)
-	env_root.add_child(hub_inner)
+	# Hub glowing textured safe-zone rings
+	var outer_ring := AssetLibrary.make_textured_ring(25.2, Color(0.22, 0.88, 1.0), 0.72)
+	outer_ring.position = Vector3(0, 0.08, 0)
+	env_root.add_child(outer_ring)
+	var center_ring := AssetLibrary.make_textured_ring(10.8, Color(0.24, 0.95, 0.65), 0.78)
+	center_ring.position = Vector3(0, 0.08, 0)
+	env_root.add_child(center_ring)
 
-	# Glowing safe-zone perimeter ring
-	_add_glow_ring(env_root, Vector3(0, 0.11, 0), 25.0, 0.45, Color(0.20, 0.88, 1.0), 24)
-	_add_glow_ring(env_root, Vector3(0, 0.11, 0), 10.5, 0.28, Color(0.22, 0.92, 0.60), 24)
+	# Organic stone stepping slabs leading East, North, West out of Hub gates
+	for step_d in [26.5, 30.0, 33.5, 37.0, 40.5]:
+		for side in [-1.4, 1.4]:
+			var s_e := AssetLibrary.spawn_prop("res://assets/models/arena/floor_tile_large.glb", -1.0, 0.65, 0.0, Color(1.0, 0.90, 0.74), 0.45)
+			s_e.position = Vector3(step_d, 0.01, side)
+			env_root.add_child(s_e)
+			var s_n := AssetLibrary.spawn_prop("res://assets/models/arena/floor_tile_large.glb", -1.0, 0.65, 90.0, Color(1.0, 0.90, 0.74), 0.45)
+			s_n.position = Vector3(side, 0.01, -step_d)
+			env_root.add_child(s_n)
+			var s_w := AssetLibrary.spawn_prop("res://assets/models/arena/floor_tile_large.glb", -1.0, 0.65, 0.0, Color(0.55, 0.58, 0.66), 0.48)
+			s_w.position = Vector3(-step_d, 0.01, side)
+			env_root.add_child(s_w)
 
-	# Stone pathways radiating from Hub to 3 combat zones
-	_add_path_strip(env_root, Vector3(24, 0.06, 0), Vector2(28, 7.2), Color(0.52, 0.55, 0.58))
-	_add_path_strip(env_root, Vector3(0, 0.06, -24), Vector2(7.2, 28), Color(0.58, 0.52, 0.42))
-	_add_path_strip(env_root, Vector3(-24, 0.06, 0), Vector2(28, 7.2), Color(0.26, 0.28, 0.36))
-
-	# Hub Central Energy Fountain (with solid collision cylinder)
+	# Hub Central Sculpted Energy Fountain
 	var fountain := MechaMeshFactory.build_hub_fountain()
 	env_root.add_child(fountain)
-	_add_cyl_collider(env_root, Vector3(0, 1.0, 0), 3.9, 2.4)
+	_add_ground_glow(env_root, Vector3(0, 0, 0), Color(0.24, 0.92, 1.0), 11.0)
+	_add_cyl_collider(env_root, Vector3(0, 1.0, 0), 3.95, 2.4)
 
-	# Hub City Perimeter Wall Segments with 3 wide open gates (East, North, West)
-	var wall_angles := [25, 48, 72, 112, 138, 160, 202, 226, 252, 292, 316, 338]
-	for deg in wall_angles:
-		var rad := deg_to_rad(float(deg))
-		var p := Vector3(cos(rad) * 26.2, 0, sin(rad) * 26.2)
-		var seg := Node3D.new()
-		seg.position = p
-		seg.rotation.y = -rad + PI * 0.5
-		env_root.add_child(seg)
-		MechaMeshFactory.add_box(seg, Vector3(7.4, 2.2, 1.4), Vector3(0, 1.1, 0), MechaMeshFactory.mat(Color(0.56, 0.60, 0.68), Color.BLACK, 0.0, 0.7, 0.15))
-		MechaMeshFactory.add_box(seg, Vector3(7.5, 0.2, 1.5), Vector3(0, 1.85, 0), MechaMeshFactory.mat(Color(0.22, 0.85, 1.0), Color(0.18, 0.82, 1.0), 1.4, 0.25, 0.0))
-		_add_box_collider(seg, Vector3(0, 1.1, 0), Vector3(7.4, 2.4, 1.6))
+	# Hub Perimeter Curved KayKit Sandstone Walls & Decorated Pillars
+	var wall_angles := [22, 38, 54, 70, 110, 126, 142, 158, 202, 218, 234, 250, 290, 306, 322, 338]
+	for idx in wall_angles.size():
+		var deg: float = float(wall_angles[idx])
+		var rad := deg_to_rad(deg)
+		var p := Vector3(cos(rad) * 26.2, 0.0, sin(rad) * 26.2)
+		var rot_y := rad_to_deg(-rad + PI * 0.5)
+		var wall := AssetLibrary.spawn_prop_exact("res://assets/models/arena/wall_half.glb", Vector3(2.15, 0.54, 1.15), rot_y, Color(1.0, 0.88, 0.72), 0.52)
+		wall.position = p
+		env_root.add_child(wall)
+		_add_cyl_collider(env_root, p + Vector3(0, 1.1, 0), 1.85, 2.4)
+		if idx % 2 == 0:
+			var pil := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 3.8, 1.0, rot_y, Color(1.0, 0.88, 0.72), 0.50)
+			pil.position = Vector3(cos(rad) * 24.4, 0.0, sin(rad) * 24.4)
+			env_root.add_child(pil)
+			_add_cyl_collider(env_root, pil.position + Vector3(0, 1.8, 0), 0.9, 3.6)
 
-	# Gate Arch Pillars + Glowing Gate Markers + Floating Zone Signs
-	_add_gate_arch(env_root, Vector3(26.2, 0, 0), 0.0, Color(0.30, 0.92, 0.38), "المرج الشمسي (لفل 1-2)")
+	# Hub Arched Stone Gateways + Arabic Floating Signs + Sci-Fi Street Lamps
+	_add_gate_arch(env_root, Vector3(26.2, 0, 0), 0.0, Color(0.32, 0.94, 0.42), "المرج الشمسي (لفل 1-2)")
 	_add_gate_arch(env_root, Vector3(0, 0, -26.2), PI * 0.5, Color(1.0, 0.68, 0.20), "وادي الكريستال (لفل 3-4)")
 	_add_gate_arch(env_root, Vector3(-26.2, 0, 0), 0.0, Color(1.0, 0.30, 0.26), "المفاعل القرمزي (لفل 5-6)")
 
-	# Decorative stone stepping pads along the 3 hub roads
-	var pad_mat := MechaMeshFactory.mat(Color(0.62, 0.65, 0.70), Color.BLACK, 0.0, 0.94, 0.0, 0.0)
-	for step_d in [16.5, 20.5, 24.5, 30.0, 34.5]:
-		MechaMeshFactory.add_box(env_root, Vector3(2.4, 0.14, 3.8), Vector3(step_d, 0.03, 0), pad_mat)
-		MechaMeshFactory.add_box(env_root, Vector3(3.8, 0.14, 2.4), Vector3(0, 0.03, -step_d), pad_mat)
-		MechaMeshFactory.add_box(env_root, Vector3(2.4, 0.14, 3.8), Vector3(-step_d, 0.03, 0), pad_mat)
-
-	# Hub Decorative Bushes & Lamps
-	for b_pos in [
-		Vector3(14, 0, 14), Vector3(-14, 0, 14), Vector3(14, 0, -14), Vector3(-14, 0, -14),
-		Vector3(20, 0, 9), Vector3(20, 0, -9), Vector3(-20, 0, 9), Vector3(-20, 0, -9)
+	# Hub lush corner gardens, street lights & glowing crystals
+	for gp in [
+		Vector3(15.5, 0, 14.5), Vector3(-15.5, 0, 14.5), Vector3(15.0, 0, -14.0), Vector3(-15.0, 0, -14.0),
+		Vector3(19.5, 0, 8.5), Vector3(19.5, 0, -8.5), Vector3(-19.5, 0, 8.5), Vector3(-19.5, 0, -8.5),
+		Vector3(8.5, 0, 18.5), Vector3(-8.5, 0, 18.5)
 	]:
-		var bush := MechaMeshFactory.build_bush(Color(0.22, 0.78, 0.34), 1.1)
-		bush.position = b_pos
-		env_root.add_child(bush)
+		_spawn_foliage_cluster(env_root, gp, true)
 
-	# 3. Solar Meadow Props & Boss Arena (+76, 0)
-	_add_glow_ring(env_root, Vector3(76, 0.10, 0), 12.5, 0.35, Color(1.0, 0.78, 0.18), 24)
-	_add_floor(env_root, Vector3(76, 0.02, 0), Vector2(22, 22), Color(0.42, 0.76, 0.38), 0.8)
-	var meadow_pillars := [
-		Vector3(44, 0, 14), Vector3(44, 0, -14),
-		Vector3(56, 0, 26), Vector3(56, 0, -26),
-		Vector3(64, 0, 11), Vector3(64, 0, -11),
-		Vector3(84, 0, 22), Vector3(84, 0, -22)
-	]
-	for p in meadow_pillars:
-		var pil := MechaMeshFactory.build_pillar(3.0, 0.95, Color(0.76, 0.74, 0.68), Color(0.28, 0.92, 0.45))
-		pil.position = p
-		env_root.add_child(pil)
-		_add_cyl_collider(env_root, p + Vector3(0, 1.5, 0), 1.1, 3.2)
+	for lp in [Vector3(7.5, 0, 13.5), Vector3(-7.5, 0, 13.5), Vector3(15.5, 0, -5.5), Vector3(-15.5, 0, -5.5)]:
+		var lamp := AssetLibrary.spawn_prop("res://assets/models/scifi/light_street.glb", 4.2, 1.0, 0.0)
+		lamp.position = lp
+		env_root.add_child(lamp)
+		_add_ground_glow(env_root, lp, Color(0.45, 0.92, 1.0), 8.5)
 
-	for bp in [
-		Vector3(38, 0, 24), Vector3(49, 0, -28), Vector3(70, 0, 32), Vector3(72, 0, -32),
-		Vector3(87, 0, 12), Vector3(87, 0, -12), Vector3(42, 0, 6), Vector3(42, 0, -6)
+	_spawn_glowing_crystal(env_root, Vector3(16.5, 0, -13.5), Color(0.24, 0.90, 1.0), 1.2)
+	_spawn_glowing_crystal(env_root, Vector3(-16.5, 0, -13.5), Color(0.92, 0.32, 0.98), 1.2)
+
+	# 3. Solar Meadow (East x +28..+92) — Circular Sculpted Stone Boss Arena (+76, 0)
+	var boss1_plaza := MeshInstance3D.new()
+	var b1cyl := CylinderMesh.new()
+	b1cyl.top_radius = 13.6
+	b1cyl.bottom_radius = 14.0
+	b1cyl.height = 0.14
+	b1cyl.radial_segments = 24
+	boss1_plaza.mesh = b1cyl
+	boss1_plaza.material_override = _textured_mat("res://assets/textures/ground_stone.png", 4.2, Color(0.86, 0.82, 0.74))
+	boss1_plaza.position = Vector3(76, 0.0, 0)
+	boss1_plaza.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	env_root.add_child(boss1_plaza)
+
+	var boss1_ring := AssetLibrary.make_textured_ring(12.8, Color(1.0, 0.78, 0.18), 0.85)
+	boss1_ring.position = Vector3(76, 0.09, 0)
+	env_root.add_child(boss1_ring)
+
+	# Boss 1 Arena Ring of Carved Sandstone Pillars, Curved Low Walls & Border Foliage
+	for i in 12:
+		var ang := float(i) / 12.0 * TAU + 0.25
+		var ap := Vector3(76.0 + cos(ang) * 13.4, 0.0, sin(ang) * 13.4)
+		var rot_y := rad_to_deg(-ang + PI * 0.5)
+		if abs(sin(ang)) < 0.26 and cos(ang) < 0.0:
+			continue # Leave wide West entrance open
+		if i % 2 == 0:
+			var apil := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 3.9, 1.0, rot_y, Color(1.0, 0.88, 0.72), 0.50)
+			apil.position = ap
+			env_root.add_child(apil)
+			_add_cyl_collider(env_root, ap + Vector3(0, 1.8, 0), 0.9, 3.6)
+			if i % 4 == 0:
+				_spawn_glowing_crystal(env_root, ap + Vector3(-cos(ang) * 1.4, 0, -sin(ang) * 1.4), Color(1.0, 0.78, 0.22), 1.05)
+		else:
+			var awall := AssetLibrary.spawn_prop_exact("res://assets/models/arena/wall_half.glb", Vector3(2.15, 0.54, 1.15), rot_y, Color(1.0, 0.88, 0.72), 0.52)
+			awall.position = ap
+			env_root.add_child(awall)
+			_add_cyl_collider(env_root, ap + Vector3(0, 1.0, 0), 1.65, 2.2)
+			_spawn_foliage_cluster(env_root, ap + Vector3(cos(ang) * 1.6, 0, sin(ang) * 1.6), true)
+
+	# Solar Meadow Tactical Cover Pillars + Mossy Rocks (keeping center combat lane x=44..58, |z|<5.5 clear!)
+	for p in [
+		Vector3(41, 0, 11), Vector3(41, 0, -11),
+		Vector3(53, 0, 16), Vector3(53, 0, -16),
+		Vector3(59, 0, 8.5), Vector3(59, 0, -8.5),
+		Vector3(86, 0, 22), Vector3(86, 0, -22)
 	]:
-		var bush := MechaMeshFactory.build_bush(Color(0.20, 0.68, 0.25), 1.25)
-		bush.position = bp
-		env_root.add_child(bush)
+		var col_prop := AssetLibrary.spawn_prop("res://assets/models/arena/column.glb", 3.6, 1.0, randf() * 360.0, Color(1.0, 0.88, 0.72), 0.50)
+		col_prop.position = p
+		env_root.add_child(col_prop)
+		_add_cyl_collider(env_root, p + Vector3(0, 1.7, 0), 0.95, 3.4)
+		_spawn_foliage_cluster(env_root, p + Vector3(1.4, 0, 1.1), false)
 
-	for cp in [Vector3(52, 0, 18), Vector3(52, 0, -18), Vector3(82, 0, 9), Vector3(82, 0, -9)]:
-		var cr := MechaMeshFactory.build_crate(Color(0.22, 0.92, 1.0))
-		cr.position = cp
-		env_root.add_child(cr)
-		_add_box_collider(env_root, cp + Vector3(0, 0.5, 0), Vector3(1.25, 1.2, 1.25))
+	for rp in [
+		Vector3(42, 0, -8.5), Vector3(47, 0, 9.5), Vector3(64, 0, 22), Vector3(64, 0, -22),
+		Vector3(36, 0, 18), Vector3(36, 0, -18), Vector3(82, 0, -15), Vector3(82, 0, 15)
+	]:
+		var rock_path := "res://assets/models/nature/rock_moss_1.glb" if int(abs(rp.x + rp.z)) % 2 == 0 else "res://assets/models/nature/rock_moss_2.glb"
+		var rk := AssetLibrary.spawn_prop(rock_path, 1.75, 1.0, randf() * 360.0)
+		rk.position = rp
+		env_root.add_child(rk)
+		AssetLibrary.add_contact_shadow(rk, 1.4)
+		_add_cyl_collider(env_root, rp + Vector3(0, 0.9, 0), 1.15, 1.8)
 
-	# 4. Crystal Canyon Props & Boss Arena (0, -78)
-	_add_glow_ring(env_root, Vector3(0, 0.10, -78), 13.0, 0.38, Color(0.88, 0.28, 1.0), 24)
-	var canyon_crystals := [
-		Vector3(-22, 0, -44), Vector3(22, 0, -44),
-		Vector3(-28, 0, -64), Vector3(28, 0, -64),
-		Vector3(-15, 0, -56), Vector3(15, 0, -56),
-		Vector3(-24, 0, -86), Vector3(24, 0, -86)
-	]
-	for idx in canyon_crystals.size():
-		var p: Vector3 = canyon_crystals[idx]
+	# Dense Solar Meadow 3D Grass Tufts, Bushes, Flowers & Glowing Crystals (open sightlines at combat lane)
+	for fx in range(34, 90, 9):
+		for fz in range(-36, 38, 9):
+			var pos := Vector3(float(fx) + sin(float(fx * 3 + fz)) * 2.2, 0.0, float(fz) + cos(float(fz * 5 + fx)) * 2.2)
+			if pos.distance_to(Vector3(76, 0, 0)) < 11.5:
+				continue
+			if abs(pos.z) < 3.6 and pos.x < 46.0:
+				continue
+			if abs(pos.z) < 5.5 and pos.x >= 44.0 and pos.x <= 58.0:
+				continue
+			_spawn_foliage_cluster(env_root, pos, (fx + fz) % 2 == 0)
+
+	# Stylized framing trees along outer Solar Meadow edges
+	for tp in [
+		Vector3(38, 0, 36), Vector3(54, 0, 38), Vector3(72, 0, 37), Vector3(88, 0, 34),
+		Vector3(38, 0, -36), Vector3(54, 0, -38), Vector3(72, 0, -37), Vector3(88, 0, -34),
+		Vector3(90, 0, -12), Vector3(90, 0, 12)
+	]:
+		var tree_path := "res://assets/models/nature/tree_1.glb" if int(abs(tp.x)) % 2 == 0 else "res://assets/models/nature/tree_2.glb"
+		var tr := AssetLibrary.spawn_prop(tree_path, 5.8, 1.0, randf() * 360.0)
+		tr.position = tp
+		env_root.add_child(tr)
+		AssetLibrary.add_contact_shadow(tr, 2.2)
+		_add_cyl_collider(env_root, tp + Vector3(0, 1.5, 0), 1.0, 3.0)
+
+	_spawn_glowing_crystal(env_root, Vector3(49.5, 0, 7.2), Color(0.22, 0.90, 1.0), 1.3)
+	_spawn_glowing_crystal(env_root, Vector3(50.5, 0, -7.8), Color(0.92, 0.30, 1.0), 1.3)
+	_spawn_glowing_crystal(env_root, Vector3(66.5, 0, 10.5), Color(0.22, 0.90, 1.0), 1.45)
+
+	# 4. Crystal Canyon (North z -94..-28)
+	_add_textured_floor(env_root, Vector3(0, 0.04, -78), Vector2(26, 26), "res://assets/textures/ground_stone.png", 4.5, Color(0.98, 0.88, 0.76))
+	var boss2_ring := AssetLibrary.make_textured_ring(13.2, Color(0.88, 0.28, 1.0), 0.85)
+	boss2_ring.position = Vector3(0, 0.08, -78)
+	env_root.add_child(boss2_ring)
+
+	for idx in 8:
+		var ang := float(idx) / 8.0 * TAU
+		var cp := Vector3(cos(ang) * 18.0, 0.0, -56.0 + sin(ang) * 16.0)
 		var ccol := Color(0.24, 0.88, 1.0) if idx % 2 == 0 else Color(0.84, 0.34, 1.0)
-		var clus := MechaMeshFactory.build_crystal_cluster(ccol, 1.35)
-		clus.position = p
-		env_root.add_child(clus)
-		_add_cyl_collider(env_root, p + Vector3(0, 1.2, 0), 1.05, 2.5)
+		_spawn_glowing_crystal(env_root, cp, ccol, 1.7)
+		_add_cyl_collider(env_root, cp + Vector3(0, 1.2, 0), 1.15, 2.5)
 
 	for cp in [Vector3(-12, 0, -42), Vector3(12, 0, -42), Vector3(-16, 0, -72), Vector3(16, 0, -72)]:
-		var pil := MechaMeshFactory.build_pillar(3.6, 1.05, Color(0.76, 0.56, 0.38), Color(0.96, 0.65, 0.22))
+		var pil := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 4.0, 1.0, randf() * 360.0, Color(1.0, 0.86, 0.70), 0.45)
 		pil.position = cp
 		env_root.add_child(pil)
-		_add_cyl_collider(env_root, cp + Vector3(0, 1.8, 0), 1.15, 3.6)
+		_add_cyl_collider(env_root, cp + Vector3(0, 1.8, 0), 1.0, 3.6)
 
-	# 5. Crimson Reactor Props & Citadel (-76, 0)
-	_add_glow_ring(env_root, Vector3(-76, 0.10, 0), 13.5, 0.42, Color(1.0, 0.22, 0.20), 24)
-	_add_path_strip(env_root, Vector3(-58, 0.04, 12), Vector2(44, 0.6), Color(0.95, 0.32, 0.14), true)
-	_add_path_strip(env_root, Vector3(-58, 0.04, -12), Vector2(44, 0.6), Color(0.95, 0.32, 0.14), true)
+	for rp in [Vector3(-22, 0, -48), Vector3(22, 0, -48), Vector3(-24, 0, -84), Vector3(24, 0, -84)]:
+		var rk := AssetLibrary.spawn_prop("res://assets/models/nature/rock_1.glb", 2.2, 1.0, randf() * 360.0, Color(0.92, 0.68, 0.48), 0.35)
+		rk.position = rp
+		env_root.add_child(rk)
+		_add_cyl_collider(env_root, rp + Vector3(0, 1.0, 0), 1.3, 2.0)
+
+	# 5. Crimson Reactor (West x -92..-28)
+	var boss3_ring := AssetLibrary.make_textured_ring(13.8, Color(1.0, 0.24, 0.20), 0.88)
+	boss3_ring.position = Vector3(-76, 0.08, 0)
+	env_root.add_child(boss3_ring)
+	_add_ground_glow(env_root, Vector3(-76, 0, 0), Color(1.0, 0.28, 0.18), 18.0)
+
 	for rp in [
 		Vector3(-44, 0, 12), Vector3(-44, 0, -12),
 		Vector3(-60, 0, 22), Vector3(-60, 0, -22),
 		Vector3(-64, 0, 11), Vector3(-64, 0, -11),
 		Vector3(-86, 0, 20), Vector3(-86, 0, -20)
 	]:
-		var pil := MechaMeshFactory.build_pillar(4.0, 1.05, Color(0.24, 0.26, 0.34), Color(1.0, 0.28, 0.20))
+		var pil := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 4.2, 1.0, randf() * 360.0, Color(0.32, 0.32, 0.42), 0.65)
 		pil.position = rp
 		env_root.add_child(pil)
-		_add_cyl_collider(env_root, rp + Vector3(0, 2.0, 0), 1.15, 4.0)
+		_add_cyl_collider(env_root, rp + Vector3(0, 2.0, 0), 1.0, 4.0)
 
-	# 6. Outer World Invisible + Visible Perimeter Barriers
+	for tp in [Vector3(-48, 0, 20), Vector3(-48, 0, -20), Vector3(-70, 0, 15), Vector3(-70, 0, -15)]:
+		var ant := AssetLibrary.spawn_prop("res://assets/models/scifi/antenna.glb", 4.5, 1.0, 0.0)
+		ant.position = tp
+		env_root.add_child(ant)
+
+	# 6. Outer Perimeter Barriers & Ground Physics Floor
 	var bounds := [
 		{"pos": Vector3(0, 2, -96), "size": Vector3(196, 5, 3)},
 		{"pos": Vector3(0, 2, 52), "size": Vector3(196, 5, 3)},
@@ -159,79 +238,94 @@ static func build_world(parent: Node3D) -> Dictionary:
 	]
 	for b in bounds:
 		_add_box_collider(env_root, b["pos"], b["size"])
-		MechaMeshFactory.add_box(env_root, b["size"] * Vector3(1, 0.5, 1), b["pos"] - Vector3(0, 1.0, 0), MechaMeshFactory.mat(Color(0.24, 0.28, 0.35), Color.BLACK, 0.0, 0.6, 0.2))
-
-	# Floor static body for rays / grounded physics
 	_add_box_collider(env_root, Vector3(0, -1.0, 0), Vector3(220, 2.0, 220))
 
 	return {
 		"fountain": fountain,
 		"npc_positions": {
-			"quest_commander": Vector3(0.0, 0.0, -9.5),
-			"weapon_forge": Vector3(11.0, 0.0, 6.5),
-			"med_bay": Vector3(-11.0, 0.0, 6.5)
+			"quest_commander": Vector3(0.0, 0.0, -7.4),
+			"weapon_forge": Vector3(9.4, 0.0, 2.8),
+			"med_bay": Vector3(-9.4, 0.0, 2.8)
 		}
 	}
 
-static func _add_floor(parent: Node3D, pos: Vector3, size: Vector2, color: Color, _roughness: float) -> void:
+static func _textured_mat(tex_path: String, uv_scale: float, tint: Color = Color.WHITE) -> Material:
+	return AssetLibrary.make_stylized_material(tint, AssetLibrary.get_tex(tex_path), Vector2(uv_scale, uv_scale), 0.0)
+
+static func _add_textured_floor(parent: Node3D, pos: Vector3, size: Vector2, tex_path: String, tile_world_size: float, tint: Color = Color.WHITE) -> void:
 	var mi := MeshInstance3D.new()
 	var pm := PlaneMesh.new()
 	pm.size = size
 	mi.mesh = pm
-	mi.material_override = MechaMeshFactory.mat(color, Color.BLACK, 0.0, 0.96, 0.0, 0.0)
+	var uvx := maxf(1.0, size.x / tile_world_size)
+	var uvy := maxf(1.0, size.y / tile_world_size)
+	mi.material_override = AssetLibrary.make_stylized_material(tint, AssetLibrary.get_tex(tex_path), Vector2(uvx, uvy), 0.0)
 	mi.position = pos
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	parent.add_child(mi)
 
-static func _add_path_strip(parent: Node3D, pos: Vector3, size: Vector2, color: Color, glow: bool = false) -> void:
-	var mi := MeshInstance3D.new()
-	var pm := PlaneMesh.new()
-	pm.size = size
-	mi.mesh = pm
-	mi.material_override = MechaMeshFactory.mat(color, color if glow else Color.BLACK, 1.4 if glow else 0.0, 0.96, 0.0, 0.0)
-	mi.position = pos
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	parent.add_child(mi)
+static func _spawn_foliage_cluster(parent: Node3D, pos: Vector3, include_bush: bool) -> void:
+	var g1 := AssetLibrary.spawn_prop("res://assets/models/nature/grass_1.glb", 0.72, 1.0, randf() * 360.0)
+	g1.position = pos
+	parent.add_child(g1)
 
-static func _add_glow_ring(parent: Node3D, pos: Vector3, radius: float, thickness: float, color: Color, segs: int) -> void:
-	var m := MechaMeshFactory.mat(color, color, 1.6, 0.2, 0.0)
-	for i in segs:
-		var a := float(i) / float(segs) * TAU
-		var next_a := float(i + 1) / float(segs) * TAU
-		var mid := (a + next_a) * 0.5
-		var seg_len := radius * TAU / float(segs) * 0.98
-		var seg := MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(seg_len, 0.08, thickness)
-		seg.mesh = bm
-		seg.material_override = m
-		seg.position = pos + Vector3(cos(mid) * radius, 0, sin(mid) * radius)
-		seg.rotation.y = -mid + PI * 0.5
-		seg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		parent.add_child(seg)
+	var g2 := AssetLibrary.spawn_prop("res://assets/models/nature/grass_2.glb", 0.64, 1.0, randf() * 360.0)
+	g2.position = pos + Vector3(0.75, 0, -0.55)
+	parent.add_child(g2)
+
+	if include_bush:
+		var b_path := "res://assets/models/nature/bush_berries.glb" if randf() > 0.45 else "res://assets/models/nature/bush_1.glb"
+		var b := AssetLibrary.spawn_prop(b_path, 1.25, 1.0, randf() * 360.0)
+		b.position = pos + Vector3(-0.65, 0, 0.6)
+		parent.add_child(b)
+		AssetLibrary.add_contact_shadow(b, 0.95)
+	else:
+		var fl := AssetLibrary.spawn_prop("res://assets/models/nature/flowers.glb", 0.60, 1.0, randf() * 360.0)
+		fl.position = pos + Vector3(-0.45, 0, 0.45)
+		parent.add_child(fl)
+
+static func _spawn_glowing_crystal(parent: Node3D, pos: Vector3, color: Color, scale_val: float) -> void:
+	var clus := MechaMeshFactory.build_crystal_cluster(color, scale_val)
+	clus.position = pos
+	parent.add_child(clus)
+	AssetLibrary.add_contact_shadow(clus, 1.05 * scale_val)
+	_add_ground_glow(parent, pos, color, 7.5)
+
+static func _add_ground_glow(parent: Node3D, pos: Vector3, color: Color, rng: float) -> void:
+	var glow := AssetLibrary.make_ground_glow(rng * 0.36, color, 0.45)
+	glow.position = Vector3(pos.x, 0.05, pos.z)
+	parent.add_child(glow)
 
 static func _add_gate_arch(parent: Node3D, pos: Vector3, rot_y: float, glow_col: Color, sign_text: String = "") -> void:
 	var g := Node3D.new()
 	g.position = pos
 	g.rotation.y = rot_y
 	parent.add_child(g)
-	var stone := MechaMeshFactory.mat(Color(0.56, 0.60, 0.68), Color.BLACK, 0.0, 0.85, 0.1, 0.1)
-	var glow := MechaMeshFactory.mat(glow_col, glow_col, 2.0, 0.2, 0.0)
-	MechaMeshFactory.add_box(g, Vector3(1.6, 4.4, 1.6), Vector3(0, 2.2, -4.6), stone)
-	MechaMeshFactory.add_box(g, Vector3(1.6, 4.4, 1.6), Vector3(0, 2.2, 4.6), stone)
-	MechaMeshFactory.add_box(g, Vector3(1.4, 0.8, 10.8), Vector3(0, 4.6, 0), stone)
-	MechaMeshFactory.add_box(g, Vector3(1.5, 0.25, 9.4), Vector3(0, 4.2, 0), glow)
+
+	var p1 := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 4.6, 1.0, 0.0, Color(1.0, 0.88, 0.72), 0.50)
+	p1.position = Vector3(0, 0, -4.8)
+	g.add_child(p1)
+	var p2 := AssetLibrary.spawn_prop("res://assets/models/arena/pillar_decorated.glb", 4.6, 1.0, 0.0, Color(1.0, 0.88, 0.72), 0.50)
+	p2.position = Vector3(0, 0, 4.8)
+	g.add_child(p2)
+
+	var glow := MechaMeshFactory.mat(glow_col, glow_col, 1.05, 0.25, 0.0)
+	MechaMeshFactory.add_box(g, Vector3(0.65, 0.42, 10.6), Vector3(0, 4.45, 0), glow)
+	_add_ground_glow(g, Vector3.ZERO, glow_col, 8.5)
+
 	if not sign_text.is_empty():
 		var lbl := Label3D.new()
 		lbl.text = sign_text
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.font_size = 48
+		lbl.font_size = 52
+		lbl.pixel_size = 0.0075
 		lbl.outline_size = 12
-		lbl.modulate = glow_col.lightened(0.3)
-		lbl.position = Vector3(0, 5.75, 0)
+		lbl.modulate = glow_col.lightened(0.35)
+		lbl.position = Vector3(0, 5.55, 0)
 		g.add_child(lbl)
-	_add_box_collider(g, Vector3(0, 2.2, -4.6), Vector3(1.7, 4.4, 1.7))
-	_add_box_collider(g, Vector3(0, 2.2, 4.6), Vector3(1.7, 4.4, 1.7))
+
+	_add_cyl_collider(g, Vector3(0, 2.2, -4.8), 1.05, 4.4)
+	_add_cyl_collider(g, Vector3(0, 2.2, 4.8), 1.05, 4.4)
 
 static func _add_cyl_collider(parent: Node3D, pos: Vector3, radius: float, height: float) -> void:
 	var sb := StaticBody3D.new()

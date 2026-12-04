@@ -9,6 +9,14 @@ const DASH_SPEED := 22.0
 const DASH_DURATION := 0.20
 const DASH_COOLDOWN := 2.4
 
+const WEAPON_MODEL_PATHS := {
+	"plasma_pistol": "res://assets/models/weapons/weapon_pistol.glb",
+	"twin_pulse": "res://assets/models/weapons/weapon_smg.glb",
+	"laser_rifle": "res://assets/models/weapons/weapon_laser.glb",
+	"arc_cannon": "res://assets/models/weapons/weapon_arc.glb",
+	"hypernova_cannon": "res://assets/models/weapons/weapon_hypernova.glb"
+}
+
 var move_input: Vector2 = Vector2.ZERO
 var aim_active: bool = false
 var aim_manual_dir: Vector2 = Vector2.ZERO
@@ -19,13 +27,12 @@ var special_charge: float = 100.0
 var camera_shake: float = 0.0
 var current_zone: String = "hub"
 var nearest_npc: HubNPC = null
-var hub_npc_pos: Vector3 = Vector3(0.0, 0.0, -9.5)
+var hub_npc_pos: Vector3 = Vector3(0.0, 0.0, -8.8)
 
 var _mesh_rig: Node3D
 var _weapon_mount: Node3D
-var _left_leg: Node3D
-var _right_leg: Node3D
-var _left_arm: Node3D
+var _anim: AnimationPlayer
+var _hero_meshes: Array[MeshInstance3D] = []
 var _aim_line: MeshInstance3D
 var _target_ring: MeshInstance3D
 var _quest_arrow: Node3D
@@ -35,9 +42,10 @@ var _fire_cd: float = 0.0
 var _dash_time: float = 0.0
 var _dash_dir: Vector3 = Vector3.FORWARD
 var _invuln_time: float = 0.0
-var _walk_cycle: float = 0.0
 var _facing_dir: Vector3 = Vector3.FORWARD
 var _hub_heal_accum: float = 0.0
+var _shoot_anim_timer: float = 0.0
+var _recoil_z: float = 0.0
 
 func _ready() -> void:
 	add_to_group("player")
@@ -46,71 +54,72 @@ func _ready() -> void:
 
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.48
-	cap.height = 1.7
+	cap.radius = 0.52
+	cap.height = 1.9
 	cs.shape = cap
-	cs.position = Vector3(0, 0.85, 0)
+	cs.position = Vector3(0, 0.95, 0)
 	add_child(cs)
 
-	_mesh_rig = MechaMeshFactory.build_hero_mesh()
+	AssetLibrary.add_contact_shadow(self, 1.35)
+
+	var hero_palette := {
+		"main": {"color": Color(0.14, 0.54, 0.98)},
+		"accent": {"color": Color(1.0, 0.48, 0.10)},
+		"accent_dark": {"color": Color(0.84, 0.30, 0.06)},
+		"black": {"color": Color(0.14, 0.18, 0.28)},
+		"material": {"color": Color(0.22, 0.94, 1.0), "emission": Color(0.22, 0.94, 1.0), "energy": 0.75}
+	}
+	var loaded := AssetLibrary.spawn_character_model(
+		"res://assets/models/characters/npc_cyber.glb",
+		Vector3(1.68, 1.50, 1.68),
+		180.0,
+		hero_palette,
+		Color.WHITE,
+		0.0,
+		["sword"],
+		0.24
+	)
+	_mesh_rig = loaded["root"]
+	_anim = loaded["anim"]
+	_hero_meshes = loaded["meshes"]
 	add_child(_mesh_rig)
-	_left_leg = _mesh_rig.get_node_or_null("LeftLeg")
-	_right_leg = _mesh_rig.get_node_or_null("RightLeg")
-	_left_arm = _mesh_rig.get_node_or_null("LeftArm")
-	var r_arm := _mesh_rig.get_node_or_null("RightArm")
-	if r_arm:
-		_weapon_mount = r_arm.get_node_or_null("WeaponMount")
+
+	_weapon_mount = Node3D.new()
+	_weapon_mount.name = "WeaponMount"
+	_weapon_mount.position = Vector3(0.40, 1.18, -0.45)
+	_mesh_rig.add_child(_weapon_mount)
+
+	AssetLibrary.play_best_anim(_anim, ["idle_gun_pointing", "idle_neutral"])
 
 	_build_ground_indicators()
 	_refresh_weapon_visual()
 	GameState.weapon_changed.connect(_refresh_weapon_visual)
 
 func _build_ground_indicators() -> void:
-	# Subtle cyan hollow player base ring
-	_foot_ring = MeshInstance3D.new()
-	_foot_ring.mesh = MechaMeshFactory.make_ring_mesh(0.68, 0.80, 22)
-	_foot_ring.scale.y = 0.18
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = Color(0.18, 0.90, 1.0, 0.65)
-	fmat.emission_enabled = true
-	fmat.emission = Color(0.18, 0.90, 1.0)
-	fmat.emission_energy_multiplier = 1.5
-	fmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_foot_ring.material_override = fmat
-	_foot_ring.position = Vector3(0, 0.05, 0)
-	_foot_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Sleek glowing cyan foot ring
+	_foot_ring = AssetLibrary.make_textured_ring(1.18, Color(0.20, 0.90, 1.0), 0.78)
+	_foot_ring.position = Vector3(0, 0.06, 0)
 	add_child(_foot_ring)
 
 	# Aim line indicator
 	_aim_line = MeshInstance3D.new()
 	var am := BoxMesh.new()
-	am.size = Vector3(0.24, 0.05, 8.0)
+	am.size = Vector3(0.18, 0.03, 7.5)
 	_aim_line.mesh = am
 	var amat := StandardMaterial3D.new()
+	amat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	amat.albedo_color = Color(0.25, 0.96, 1.0, 0.55)
-	amat.emission_enabled = true
-	amat.emission = Color(0.25, 0.96, 1.0)
-	amat.emission_energy_multiplier = 2.0
 	amat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	amat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
 	_aim_line.material_override = amat
 	_aim_line.visible = false
 	_aim_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_aim_line)
 
-	# Hollow Target lock ring (positioned in world space)
-	_target_ring = MeshInstance3D.new()
-	_target_ring.mesh = MechaMeshFactory.make_ring_mesh(0.95, 1.15, 22)
-	_target_ring.scale.y = 0.22
-	var tmat := StandardMaterial3D.new()
-	tmat.albedo_color = Color(1.0, 0.35, 0.25, 0.7)
-	tmat.emission_enabled = true
-	tmat.emission = Color(1.0, 0.35, 0.25)
-	tmat.emission_energy_multiplier = 2.2
-	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_target_ring.material_override = tmat
+	# Hollow Target lock ring (world space)
+	_target_ring = AssetLibrary.make_textured_ring(1.65, Color(1.0, 0.32, 0.22), 0.90)
 	_target_ring.visible = false
 	_target_ring.top_level = true
-	_target_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_target_ring)
 
 	# 3D Golden Quest Guide Arrow orbiting player
@@ -119,22 +128,41 @@ func _build_ground_indicators() -> void:
 	add_child(_quest_arrow)
 	var arrow_mesh := MechaMeshFactory.add_cyl(
 		_quest_arrow,
-		0.02, 0.30, 0.72,
-		Vector3(0, 0.22, -1.55),
-		MechaMeshFactory.mat(Color(1.0, 0.85, 0.16), Color(1.0, 0.75, 0.1), 2.2, 0.2, 0.0),
+		0.02, 0.28, 0.68,
+		Vector3(0, 0.20, -1.65),
+		MechaMeshFactory.mat(Color(1.0, 0.88, 0.20), Color(1.0, 0.76, 0.1), 1.6, 0.2, 0.0),
 		6,
 		Vector3(-90, 0, 0)
 	)
 	arrow_mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func _refresh_weapon_visual() -> void:
-	if not is_instance_valid(_weapon_mount):
-		return
-	for ch in _weapon_mount.get_children():
-		ch.queue_free()
-	var wlvl := int(GameState.owned_weapons.get(GameState.equipped_weapon_id, 1))
-	var wmesh := MechaMeshFactory.build_weapon_mesh(GameState.equipped_weapon_id, wlvl)
-	_weapon_mount.add_child(wmesh)
+	var wstats := GameState.get_current_weapon_stats()
+	var col: Color = wstats["color"]
+	if is_instance_valid(_foot_ring) and _foot_ring.material_override is StandardMaterial3D:
+		(_foot_ring.material_override as StandardMaterial3D).albedo_color = Color(col.r, col.g, col.b, 0.85)
+
+	if is_instance_valid(_weapon_mount):
+		for ch in _weapon_mount.get_children():
+			ch.queue_free()
+		var wid := GameState.equipped_weapon_id
+		var wpath: String = WEAPON_MODEL_PATHS.get(wid, WEAPON_MODEL_PATHS["plasma_pistol"])
+		var gun_palette := {
+			"main": {"color": col, "emission": col, "energy": 0.45},
+			"white": {"color": Color(0.86, 0.90, 0.96)},
+			"grey": {"color": Color(0.30, 0.34, 0.42)},
+			"black": {"color": Color(0.14, 0.16, 0.22)}
+		}
+		var gun_prop := AssetLibrary.spawn_prop_exact(
+			wpath,
+			Vector3.ONE * 0.62,
+			90.0,
+			Color.WHITE,
+			0.0,
+			gun_palette,
+			0.16
+		)
+		_weapon_mount.add_child(gun_prop)
 
 func set_move_input(v: Vector2) -> void:
 	move_input = v.limit_length(1.0)
@@ -173,11 +201,10 @@ func trigger_special() -> void:
 			if d <= 9.5:
 				node.take_damage(nova_dmg, self)
 
-	# 12 radial bolts for extra Brawl-Stars Super feel
 	for i in 12:
 		var ang := float(i) / 12.0 * TAU
 		var dir := Vector3(cos(ang), 0.0, sin(ang))
-		_spawn_projectile(global_position + Vector3(0, 0.95, 0) + dir * 0.7, dir, wstats, 0.65)
+		_spawn_projectile(global_position + Vector3(0, 1.0, 0) + dir * 0.7, dir, wstats, 0.65)
 
 func _get_move_vector_3d() -> Vector3:
 	var kb := Input.get_vector("move_left", "move_right", "move_up", "move_down")
@@ -190,8 +217,13 @@ func _physics_process(delta: float) -> void:
 	dash_cooldown_left = max(0.0, dash_cooldown_left - delta)
 	_fire_cd = max(0.0, _fire_cd - delta)
 	_invuln_time = max(0.0, _invuln_time - delta)
+	_shoot_anim_timer = max(0.0, _shoot_anim_timer - delta)
 	camera_shake = max(0.0, camera_shake - delta * 1.8)
 	special_charge = min(100.0, special_charge + delta * 3.0)
+
+	_recoil_z = lerpf(_recoil_z, 0.0, minf(1.0, delta * 14.0))
+	if is_instance_valid(_weapon_mount):
+		_weapon_mount.position.z = -0.45 + _recoil_z
 
 	var move_vec := _get_move_vector_3d()
 	if _dash_time > 0.0:
@@ -203,7 +235,6 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	position.y = 0.0
 
-	# Zone tracking & safe-zone healing
 	var new_zone := GameData.get_zone_at_position(global_position)
 	if new_zone != current_zone:
 		current_zone = new_zone
@@ -216,7 +247,6 @@ func _physics_process(delta: float) -> void:
 			_hub_heal_accum -= h
 			GameState.heal(h)
 
-	# Combat aim + fire
 	var firing := aim_active or Input.is_action_pressed("fire")
 	if Input.is_action_just_pressed("dash"):
 		trigger_dash()
@@ -240,12 +270,12 @@ func _physics_process(delta: float) -> void:
 			if diff.length_squared() > 0.01:
 				aim_dir = diff.normalized()
 			_target_ring.visible = true
-			_target_ring.global_position = Vector3(locked_enemy.global_position.x, 0.06, locked_enemy.global_position.z)
+			_target_ring.global_position = Vector3(locked_enemy.global_position.x, 0.08, locked_enemy.global_position.z)
 		else:
 			_target_ring.visible = false
 
 		_aim_line.visible = true
-		_aim_line.global_position = global_position + aim_dir * (w_range * 0.35) + Vector3(0, 0.12, 0)
+		_aim_line.global_position = global_position + aim_dir * (w_range * 0.35) + Vector3(0, 0.14, 0)
 		_aim_line.look_at(_aim_line.global_position + aim_dir, Vector3.UP)
 
 		if _fire_cd <= 0.0:
@@ -256,36 +286,29 @@ func _physics_process(delta: float) -> void:
 		_aim_line.visible = false
 		if is_instance_valid(locked_enemy) and current_zone != "hub":
 			_target_ring.visible = true
-			_target_ring.global_position = Vector3(locked_enemy.global_position.x, 0.06, locked_enemy.global_position.z)
+			_target_ring.global_position = Vector3(locked_enemy.global_position.x, 0.08, locked_enemy.global_position.z)
 		else:
 			_target_ring.visible = false
 		if move_vec.length_squared() > 0.04:
 			_facing_dir = move_vec.normalized()
 
-	# Smoothly rotate rig toward facing direction
 	var target_yaw := atan2(-_facing_dir.x, -_facing_dir.z)
 	_mesh_rig.rotation.y = lerp_angle(_mesh_rig.rotation.y, target_yaw, min(1.0, delta * 15.0))
 
-	# Run animation
+	# Drive real skeletal animations
 	var horiz_speed := Vector2(velocity.x, velocity.z).length()
-	if horiz_speed > 0.5:
-		_walk_cycle += delta * horiz_speed * 1.8
-		var swing := sin(_walk_cycle) * 0.55
-		if _left_leg:
-			_left_leg.rotation.x = swing
-		if _right_leg:
-			_right_leg.rotation.x = -swing
-		if _left_arm:
-			_left_arm.rotation.x = -swing * 0.65
-		_mesh_rig.position.y = abs(sin(_walk_cycle)) * 0.08
+	var is_moving := horiz_speed > 0.5
+	var is_shooting := firing or _shoot_anim_timer > 0.0
+	if _dash_time > 0.0:
+		AssetLibrary.play_best_anim(_anim, ["roll", "run"])
+	elif is_moving and is_shooting:
+		AssetLibrary.play_best_anim(_anim, ["run_shoot", "run"])
+	elif is_moving:
+		AssetLibrary.play_best_anim(_anim, ["run", "walk"])
+	elif is_shooting:
+		AssetLibrary.play_best_anim(_anim, ["idle_gun_shoot", "gun_shoot", "idle_gun_pointing"])
 	else:
-		if _left_leg:
-			_left_leg.rotation.x = lerpf(_left_leg.rotation.x, 0.0, delta * 12.0)
-		if _right_leg:
-			_right_leg.rotation.x = lerpf(_right_leg.rotation.x, 0.0, delta * 12.0)
-		if _left_arm:
-			_left_arm.rotation.x = lerpf(_left_arm.rotation.x, 0.0, delta * 12.0)
-		_mesh_rig.position.y = lerpf(_mesh_rig.position.y, 0.0, delta * 12.0)
+		AssetLibrary.play_best_anim(_anim, ["idle_gun_pointing", "idle_neutral"])
 
 	_update_quest_arrow()
 	_update_nearby_npc_and_boss()
@@ -303,9 +326,11 @@ func _find_nearest_enemy(max_dist: float) -> Node3D:
 	return best
 
 func _fire_weapon(dir: Vector3, wstats: Dictionary) -> void:
+	_shoot_anim_timer = 0.25
+	_recoil_z = 0.18
 	var count := int(wstats["proj_count"])
 	var spread := deg_to_rad(float(wstats["spread_deg"]))
-	var muzzle := global_position + Vector3(0, 1.0, 0) + dir * 0.95
+	var muzzle := global_position + Vector3(0, 1.15, 0) + dir * 1.15
 	var col: Color = wstats["color"]
 
 	WorldEffects.spawn_muzzle_flash(get_parent(), muzzle, col)
@@ -313,7 +338,6 @@ func _fire_weapon(dir: Vector3, wstats: Dictionary) -> void:
 	camera_shake = max(camera_shake, 0.08 if count == 1 else 0.13)
 
 	if count == 2:
-		# Twin parallel bolts
 		var right_v := Vector3(-dir.z, 0.0, dir.x).normalized()
 		for side in [-0.24, 0.24]:
 			var off_dir := dir.rotated(Vector3.UP, side * 0.08)
@@ -398,7 +422,6 @@ func _update_nearby_npc_and_boss() -> void:
 		nearest_npc = best_npc
 		nearby_npc_changed.emit(nearest_npc)
 
-	# Nearby Boss detection for Boss HP HUD Bar
 	var near_boss: Node3D = null
 	var boss_d := 26.0
 	for node in get_tree().get_nodes_in_group("enemies"):

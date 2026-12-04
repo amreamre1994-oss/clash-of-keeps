@@ -1,6 +1,6 @@
 extends Node3D
 
-const CAM_OFFSET := Vector3(0.0, 18.5, 13.5)
+const CAM_OFFSET := Vector3(0.0, 12.6, 11.2)
 
 var _world_info: Dictionary = {}
 var _fountain: Node3D
@@ -11,6 +11,7 @@ var _quest_dlg: QuestDialog
 var _forge_dlg: ForgeDialog
 var _inv_dlg: InventoryDialog
 var _menu_dlg: MenuDialog
+var _preview_cam_lock: bool = false
 
 func _ready() -> void:
 	add_to_group("game_world_controller")
@@ -32,32 +33,31 @@ func _setup_lighting() -> void:
 	var env := Environment.new()
 	var sky := Sky.new()
 	var sky_mat := ProceduralSkyMaterial.new()
-	sky_mat.sky_top_color = Color(0.24, 0.56, 0.92)
-	sky_mat.sky_horizon_color = Color(0.76, 0.88, 0.98)
-	sky_mat.ground_bottom_color = Color(0.26, 0.42, 0.25)
-	sky_mat.ground_horizon_color = Color(0.55, 0.72, 0.55)
+	sky_mat.sky_top_color = Color(0.22, 0.54, 0.90)
+	sky_mat.sky_horizon_color = Color(0.84, 0.88, 0.92)
+	sky_mat.ground_bottom_color = Color(0.25, 0.40, 0.22)
+	sky_mat.ground_horizon_color = Color(0.62, 0.72, 0.56)
 	sky.sky_material = sky_mat
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color(0.74, 0.84, 0.96)
-	env.ambient_light_energy = 0.42
+	env.ambient_light_color = Color.BLACK
+	env.ambient_light_energy = 0.0
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_DISABLED
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_hdr_threshold = 1.35
-	env.glow_intensity = 0.38
-	env.glow_bloom = 0.05
+	env.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	env.glow_enabled = false
 	we.environment = env
 	add_child(we)
 
 	var sun := DirectionalLight3D.new()
 	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 0.95
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
 	sun.shadow_bias = 0.04
-	sun.directional_shadow_max_distance = 65.0
-	sun.rotation_degrees = Vector3(-52.0, -34.0, 0.0)
+	sun.shadow_normal_bias = 0.65
+	sun.shadow_opacity = 0.72
+	sun.directional_shadow_max_distance = 58.0
+	sun.rotation_degrees = Vector3(-50.0, -34.0, 0.0)
 	add_child(sun)
 
 func _spawn_npcs() -> void:
@@ -71,12 +71,12 @@ func _spawn_player() -> void:
 	_player = PlayerController.new()
 	_player.position = Vector3(0.0, 0.0, 10.5)
 	var positions: Dictionary = _world_info.get("npc_positions", {})
-	_player.hub_npc_pos = positions.get("quest_commander", Vector3(0.0, 0.0, -9.5))
+	_player.hub_npc_pos = positions.get("quest_commander", Vector3(0.0, 0.0, -8.8))
 	add_child(_player)
 
 func _spawn_camera() -> void:
 	_camera = Camera3D.new()
-	_camera.fov = 42.0
+	_camera.fov = 38.0
 	_camera.near = 0.5
 	_camera.far = 160.0
 	_camera.current = true
@@ -124,7 +124,7 @@ func _process(delta: float) -> void:
 		if crys:
 			crys.rotation.y += delta * 1.4
 
-	if is_instance_valid(_player) and is_instance_valid(_camera):
+	if not _preview_cam_lock and is_instance_valid(_player) and is_instance_valid(_camera):
 		var target_pos := _player.global_position + CAM_OFFSET
 		_camera.global_position = _camera.global_position.lerp(target_pos, min(1.0, delta * 7.5))
 		var shake_off := Vector3.ZERO
@@ -188,35 +188,85 @@ func _recall_to_hub() -> void:
 		GameState.toast_message.emit("عدت إلى مدينة الآليين", Color(0.32, 0.90, 1.0))
 
 func _run_capture_preview() -> void:
+	_preview_cam_lock = true
 	var out_dir := "/home/antigravity/.gemini/jetski/brain/v1/default/jetski_remote_agents_3p_devbox/e42d034f-fa32-4a60-a909-806047bb8d78"
 	await get_tree().process_frame
 	await get_tree().process_frame
-	await get_tree().create_timer(0.4).timeout
+	await get_tree().create_timer(0.45).timeout
 
-	# 1. Hub City Screenshot
-	_player.global_position = Vector3(0.0, 0.0, 9.5)
-	_camera.global_position = Vector3(0.0, 17.5, 19.5)
-	_camera.look_at(Vector3(0.0, 0.8, 1.5), Vector3.UP)
+	# 1. Hub City Screenshot (Armored Hero 3/4 view, Textured Fountain, All 3 NPCs & Sandstone Plaza Walls cleanly in frame)
+	_player.global_position = Vector3(0.0, 0.0, 5.4)
+	_player.set_aim_input(false, Vector2.ZERO)
+	_player._facing_dir = Vector3(0.55, 0.0, 0.83).normalized()
+	_player._mesh_rig.rotation.y = atan2(-0.55, -0.83)
+	_camera.global_position = Vector3(0.0, 14.2, 19.6)
+	_camera.look_at(Vector3(0.0, 1.0, -0.6), Vector3.UP)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	_hud._toast_panel.visible = false
 	await get_tree().process_frame
-	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_hub.png")
 
-	# 2. Solar Meadow Combat Screenshot with Robot, Laser Fire, Explosion & Hollow Nova Ring
-	_player.global_position = Vector3(47.0, 0.0, 0.0)
-	_camera.global_position = _player.global_position + CAM_OFFSET
-	_camera.look_at(_player.global_position + Vector3(2.0, 0.8, 0.0), Vector3.UP)
-	var demo_bot := EnemyBot.new()
-	demo_bot.setup("scout_bot", Vector3(54.5, 0.0, -1.5))
-	add_child(demo_bot)
-	_player.set_aim_input(true, Vector2(1.0, -0.2).normalized())
-	WorldEffects.spawn_explosion(self, Vector3(54.0, 0.9, -1.5), Color(1.0, 0.55, 0.15), 1.35)
-	WorldEffects.spawn_nova_ring(self, _player.global_position, 6.0, Color(0.22, 0.90, 1.0))
-	await get_tree().create_timer(0.25).timeout
+	# 2. Solar Meadow Combat Screenshot (Armored Hero firing comet orb at cleanly separated crimson Scout & purple Charger bots)
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var en := node as Node3D
+		if is_instance_valid(en) and not bool(en.get("is_boss")):
+			var d := Vector2(en.global_position.x - 51.0, en.global_position.z).length()
+			if d < 22.0:
+				en.global_position += Vector3(0.0, 0.0, 36.0)
+
+	_player.global_position = Vector3(47.2, 0.0, 1.0)
+	_camera.global_position = Vector3(50.6, 10.6, 10.6)
+	_camera.look_at(Vector3(51.2, 0.9, -0.3), Vector3.UP)
+	var bot1 := EnemyBot.new()
+	bot1.setup("scout_bot", Vector3(53.4, 0.0, 2.0))
+	add_child(bot1)
+	var bot2 := EnemyBot.new()
+	bot2.setup("charger_bot", Vector3(54.8, 0.0, -2.4))
+	add_child(bot2)
+	await get_tree().physics_frame
+	_player.set_aim_input(true, Vector2(1.0, 0.14).normalized())
+	_player._fire_cd = 0.0
+	await get_tree().physics_frame
+	bot1.take_damage(18.0, _player)
+	bot2.take_damage(12.0, _player)
+	var d1 := _player.global_position - bot1.global_position
+	bot1._mesh_root.rotation.y = atan2(-d1.x, -d1.z)
+	var d2 := _player.global_position - bot2.global_position
+	bot2._mesh_root.rotation.y = atan2(-d2.x, -d2.z)
+	await get_tree().physics_frame
+	WorldEffects.spawn_explosion(self, Vector3(52.5, 0.95, 1.6), Color(1.0, 0.45, 0.12), 0.95)
+	await get_tree().process_frame
+	_hud._toast_panel.visible = false
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_combat.png")
 	_player.set_aim_input(false, Vector2.ZERO)
 
-	# 3. Weapon Forge UI Screenshot
-	_player.global_position = Vector3(11.0, 0.0, 8.2)
+	# 3. Iron Sentinel Boss Arena Screenshot (Hero + Towering Textured Boss Sentinel centered cleanly below Boss HP bar)
+	_player.global_position = Vector3(69.2, 0.0, 2.8)
+	_camera.global_position = Vector3(72.6, 12.6, 13.8)
+	_camera.look_at(Vector3(73.2, 1.1, -0.8), Vector3.UP)
+	_player.set_aim_input(true, Vector2(1.0, -0.41).normalized())
+	_player._fire_cd = 0.0
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for node in get_tree().get_nodes_in_group("enemies"):
+		var boss_n := node as Node3D
+		if is_instance_valid(boss_n) and bool(boss_n.get("is_boss")) and str(boss_n.get("enemy_id")) == "boss_sentinel":
+			var db := _player.global_position - boss_n.global_position
+			boss_n._mesh_root.rotation.y = atan2(-db.x, -db.z)
+	WorldEffects.spawn_explosion(self, Vector3(74.8, 1.4, 0.4), Color(1.0, 0.56, 0.14), 1.05)
+	await get_tree().process_frame
+	_hud._toast_panel.visible = false
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png(out_dir + "/preview_boss.png")
+	_player.set_aim_input(false, Vector2.ZERO)
+
+	# 4. Weapon Forge UI Screenshot
+	_player.global_position = Vector3(9.4, 0.0, 4.6)
 	_camera.global_position = _player.global_position + CAM_OFFSET
 	_camera.look_at(_player.global_position + Vector3(0, 0.8, 0), Vector3.UP)
 	_open_forge_dialog()

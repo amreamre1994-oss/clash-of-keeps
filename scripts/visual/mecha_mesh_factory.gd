@@ -6,19 +6,11 @@ static var _mat_cache: Dictionary = {}
 static func clear_cache() -> void:
 	_mat_cache.clear()
 
-static func mat(color: Color, emission: Color = Color.BLACK, emission_energy: float = 0.0, roughness: float = 0.45, metallic: float = 0.1, specular: float = 0.35) -> StandardMaterial3D:
-	var key := "%s|%s|%.2f|%.2f|%.2f|%.2f" % [color.to_html(), emission.to_html(), emission_energy, roughness, metallic, specular]
+static func mat(color: Color, emission: Color = Color.BLACK, emission_energy: float = 0.0, _roughness: float = 0.45, _metallic: float = 0.1, _specular: float = 0.35) -> Material:
+	var key := "%s|%s|%.2f" % [color.to_html(), emission.to_html(), emission_energy]
 	if _mat_cache.has(key):
 		return _mat_cache[key]
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color
-	m.roughness = roughness
-	m.metallic = metallic
-	m.metallic_specular = specular
-	if emission_energy > 0.01:
-		m.emission_enabled = true
-		m.emission = emission
-		m.emission_energy_multiplier = emission_energy
+	var m := AssetLibrary.make_stylized_material(color, null, Vector2.ONE, 0.12, emission, emission_energy * 0.45)
 	_mat_cache[key] = m
 	return m
 
@@ -337,8 +329,8 @@ static func build_pillar(height: float = 3.2, radius: float = 0.85, body_col: Co
 
 static func build_crystal_cluster(color: Color, scale_val: float = 1.0) -> Node3D:
 	var root := Node3D.new()
-	var m := mat(color, color, 1.7, 0.2, 0.1)
-	var base_m := mat(Color(0.32, 0.32, 0.38), Color.BLACK, 0.0, 0.8, 0.05)
+	var m := mat(color, color, 0.85, 0.25, 0.1)
+	var base_m := mat(Color(0.32, 0.32, 0.38), Color.BLACK, 0.0, 0.85, 0.05, 0.1)
 	add_cyl(root, 0.7 * scale_val, 0.9 * scale_val, 0.32 * scale_val, Vector3(0, 0.16 * scale_val, 0), base_m, 7)
 	add_cyl(root, 0.05 * scale_val, 0.34 * scale_val, 1.9 * scale_val, Vector3(0, 1.0 * scale_val, 0), m, 6, Vector3(5, 0, -6))
 	add_cyl(root, 0.04 * scale_val, 0.24 * scale_val, 1.3 * scale_val, Vector3(0.36 * scale_val, 0.7 * scale_val, 0.18 * scale_val), m, 6, Vector3(16, 15, -24))
@@ -347,8 +339,8 @@ static func build_crystal_cluster(color: Color, scale_val: float = 1.0) -> Node3
 
 static func build_bush(color: Color = Color(0.24, 0.72, 0.26), scale_val: float = 1.0) -> Node3D:
 	var root := Node3D.new()
-	var leaf1 := mat(color, Color.BLACK, 0.0, 0.65, 0.0)
-	var leaf2 := mat(color.lightened(0.15), Color.BLACK, 0.0, 0.65, 0.0)
+	var leaf1 := mat(color, Color.BLACK, 0.0, 0.75, 0.0, 0.1)
+	var leaf2 := mat(color.lightened(0.15), Color.BLACK, 0.0, 0.75, 0.0, 0.1)
 	add_sphere(root, 0.65 * scale_val, Vector3(0, 0.48 * scale_val, 0), leaf1, 8)
 	add_sphere(root, 0.48 * scale_val, Vector3(-0.42 * scale_val, 0.36 * scale_val, 0.2 * scale_val), leaf2, 8)
 	add_sphere(root, 0.46 * scale_val, Vector3(0.40 * scale_val, 0.38 * scale_val, -0.18 * scale_val), leaf1, 8)
@@ -356,8 +348,8 @@ static func build_bush(color: Color = Color(0.24, 0.72, 0.26), scale_val: float 
 
 static func build_crate(accent: Color = Color(0.2, 0.85, 1.0)) -> Node3D:
 	var root := Node3D.new()
-	var dark := mat(Color(0.26, 0.30, 0.38), Color.BLACK, 0.0, 0.5, 0.35)
-	var glow := mat(accent, accent, 1.5, 0.25, 0.0)
+	var dark := mat(Color(0.26, 0.30, 0.38), Color.BLACK, 0.0, 0.6, 0.35)
+	var glow := mat(accent, accent, 0.9, 0.25, 0.0)
 	add_box(root, Vector3(1.2, 1.05, 1.2), Vector3(0, 0.525, 0), dark)
 	add_box(root, Vector3(1.26, 0.14, 1.26), Vector3(0, 0.86, 0), glow)
 	return root
@@ -365,20 +357,40 @@ static func build_crate(accent: Color = Color(0.2, 0.85, 1.0)) -> Node3D:
 static func build_hub_fountain() -> Node3D:
 	var root := Node3D.new()
 	root.name = "HubFountain"
-	var stone := mat(Color(0.80, 0.82, 0.86), Color.BLACK, 0.0, 0.55, 0.1)
-	var trim := mat(Color(0.26, 0.30, 0.40), Color.BLACK, 0.0, 0.45, 0.3)
-	var water := mat(Color(0.16, 0.84, 1.0), Color(0.12, 0.72, 1.0), 1.4, 0.15, 0.0)
-	var crystal_m := mat(Color(0.32, 0.96, 1.0), Color(0.24, 0.90, 1.0), 2.5, 0.15, 0.0)
+	var stone_tex := AssetLibrary.get_tex("res://assets/textures/ground_stone.png")
+	var stone := AssetLibrary.make_stylized_material(Color(0.86, 0.82, 0.74), stone_tex, Vector2(2.4, 1.2), 0.08)
+	var rim_stone := AssetLibrary.make_stylized_material(Color(0.82, 0.76, 0.66), stone_tex, Vector2(6.0, 1.0), 0.12)
+	var trim := mat(Color(0.32, 0.38, 0.48), Color.BLACK, 0.0, 0.75, 0.15, 0.08)
+	var water := AssetLibrary.make_stylized_material(Color(0.14, 0.76, 0.96), null, Vector2.ONE, 0.10, Color(0.10, 0.58, 0.85), 0.22)
+	var crystal_m := AssetLibrary.make_stylized_material(Color(0.34, 0.94, 1.0), null, Vector2.ONE, 0.25, Color(0.22, 0.86, 1.0), 0.70)
 
-	add_cyl(root, 3.6, 4.0, 0.45, Vector3(0, 0.225, 0), trim, 16)
-	add_cyl(root, 3.1, 3.1, 0.48, Vector3(0, 0.25, 0), water, 16)
-	add_cyl(root, 1.15, 1.45, 1.2, Vector3(0, 0.8, 0), stone, 12)
-	add_cyl(root, 1.45, 1.25, 0.28, Vector3(0, 1.45, 0), trim, 12)
+	# Stepped octagonal stone apron
+	add_cyl(root, 4.05, 4.30, 0.24, Vector3(0, 0.12, 0), stone, 16)
+	# Sculpted stone rim ring enclosing sunken turquoise pool
+	var rim_mi := MeshInstance3D.new()
+	rim_mi.mesh = make_ring_mesh(2.95, 3.68, 24)
+	rim_mi.material_override = rim_stone
+	rim_mi.position = Vector3(0, 0.42, 0)
+	root.add_child(rim_mi)
+
+	# Recessed turquoise water pool inside rim
+	add_cyl(root, 3.08, 3.08, 0.34, Vector3(0, 0.34, 0), water, 24)
+	var ripple := AssetLibrary.make_textured_ring(2.65, Color(0.55, 0.96, 1.0), 0.70)
+	ripple.position = Vector3(0, 0.53, 0)
+	root.add_child(ripple)
+
+	# Central tiered stone column & upper basin
+	add_cyl(root, 0.92, 1.24, 1.25, Vector3(0, 0.86, 0), stone, 12)
+	add_cyl(root, 1.48, 1.20, 0.28, Vector3(0, 1.52, 0), stone, 12)
+	add_cyl(root, 1.32, 1.32, 0.10, Vector3(0, 1.64, 0), water, 12)
+	add_cyl(root, 0.65, 0.75, 0.14, Vector3(0, 1.72, 0), trim, 12)
 
 	var core := Node3D.new()
 	core.name = "FloatingCrystal"
 	core.position = Vector3(0, 2.75, 0)
 	root.add_child(core)
-	add_cyl(core, 0.02, 0.55, 0.95, Vector3(0, 0.475, 0), crystal_m, 6)
-	add_cyl(core, 0.55, 0.02, 0.95, Vector3(0, -0.475, 0), crystal_m, 6)
+	add_cyl(core, 0.02, 0.48, 0.88, Vector3(0, 0.44, 0), crystal_m, 6)
+	add_cyl(core, 0.48, 0.02, 0.88, Vector3(0, -0.44, 0), crystal_m, 6)
 	return root
+
+

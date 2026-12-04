@@ -3,6 +3,131 @@ extends CharacterBody3D
 
 signal defeated(enemy_id: String, is_boss: bool, anchor_pos: Vector3)
 
+const ENEMY_MODEL_CONFIG := {
+	"scout_bot": {
+		"path": "res://assets/models/enemies/scout_bot.glb",
+		"scale": Vector3(2.15, 2.15, 2.15),
+		"bar_h": 2.25,
+		"coll_r": 0.65,
+		"tint": Color.WHITE,
+		"str": 0.0,
+		"palette": {
+			"main": {"color": Color(0.92, 0.16, 0.16)},
+			"main2": {"color": Color(0.72, 0.20, 0.24)},
+			"edge": {"color": Color(0.84, 0.86, 0.90)},
+			"dark": {"color": Color(0.15, 0.17, 0.24)},
+			"grey": {"color": Color(0.32, 0.36, 0.42)},
+			"lightgrey": {"color": Color(0.66, 0.70, 0.76)},
+			"eye": {"color": Color(1.0, 0.85, 0.18), "emission": Color(1.0, 0.78, 0.12), "energy": 0.85}
+		}
+	},
+	"hover_drone": {
+		"path": "res://assets/models/enemies/hover_drone.glb",
+		"scale": Vector3(1.90, 1.90, 1.90),
+		"bar_h": 2.15,
+		"coll_r": 0.60,
+		"tint": Color.WHITE,
+		"str": 0.0,
+		"palette": {
+			"material.001": {"color": Color(0.14, 0.74, 0.96)},
+			"material.002": {"color": Color(0.22, 0.44, 0.68)},
+			"material.004": {"color": Color(0.84, 0.90, 0.96)},
+			"material.003": {"color": Color(0.14, 0.18, 0.26)},
+			"material": {"color": Color(1.0, 0.88, 0.20), "emission": Color(1.0, 0.85, 0.15), "energy": 0.85},
+			"main": {"color": Color(0.14, 0.74, 0.96)},
+			"main2": {"color": Color(0.22, 0.44, 0.68)},
+			"edge": {"color": Color(0.84, 0.90, 0.96)},
+			"grey": {"color": Color(0.28, 0.34, 0.42)},
+			"lightgrey": {"color": Color(0.68, 0.76, 0.84)}
+		}
+	},
+	"sniper_bot": {
+		"path": "res://assets/models/enemies/sniper_bot.glb",
+		"scale": Vector3(2.30, 2.30, 2.30),
+		"bar_h": 2.35,
+		"coll_r": 0.65,
+		"tint": Color.WHITE,
+		"str": 0.0,
+		"palette": {
+			"main": {"color": Color(0.96, 0.44, 0.10)},
+			"main2": {"color": Color(0.68, 0.28, 0.12)},
+			"edge": {"color": Color(0.88, 0.86, 0.80)},
+			"dark": {"color": Color(0.15, 0.17, 0.22)},
+			"eye": {"color": Color(1.0, 0.22, 0.18), "emission": Color(1.0, 0.20, 0.15), "energy": 0.85}
+		}
+	},
+	"charger_bot": {
+		"path": "res://assets/models/enemies/charger_bot.glb",
+		"scale": Vector3(2.05, 2.05, 2.05),
+		"bar_h": 2.25,
+		"coll_r": 0.76,
+		"tint": Color.WHITE,
+		"str": 0.0,
+		"palette": {
+			"main": {"color": Color(0.56, 0.18, 0.94)},
+			"main2": {"color": Color(0.40, 0.20, 0.74)},
+			"edge": {"color": Color(0.88, 0.78, 0.98)},
+			"dark": {"color": Color(0.14, 0.14, 0.22)},
+			"eye": {"color": Color(1.0, 0.65, 0.12), "emission": Color(1.0, 0.60, 0.10), "energy": 0.85}
+		}
+	},
+	"heavy_gunner": {
+		"path": "res://assets/models/enemies/heavy_gunner.glb",
+		"scale": Vector3(2.05, 2.05, 2.05),
+		"bar_h": 2.65,
+		"coll_r": 0.82,
+		"tint": Color.WHITE,
+		"str": 0.0,
+		"palette": {
+			"orange": {"color": Color(0.92, 0.26, 0.14)},
+			"main": {"color": Color(0.92, 0.26, 0.14)},
+			"main2": {"color": Color(0.68, 0.22, 0.14)},
+			"grey": {"color": Color(0.28, 0.30, 0.36)},
+			"lightgrey": {"color": Color(0.62, 0.66, 0.72)},
+			"edge": {"color": Color(0.86, 0.84, 0.82)},
+			"dark": {"color": Color(0.14, 0.16, 0.22)},
+			"lightgreen": {"color": Color(0.45, 1.0, 0.22), "emission": Color(0.40, 1.0, 0.20), "energy": 0.75},
+			"eye": {"color": Color(1.0, 0.82, 0.16), "emission": Color(1.0, 0.80, 0.15), "energy": 0.85}
+		}
+	},
+	"core_guard": {
+		"path": "res://assets/models/enemies/core_guard.glb",
+		"scale": Vector3(0.60, 0.60, 0.60),
+		"bar_h": 3.20,
+		"coll_r": 0.85,
+		"tint": Color(1.0, 0.88, 0.64),
+		"str": 0.22,
+		"palette": {}
+	},
+	"boss_sentinel": {
+		"path": "res://assets/models/bosses/boss_sentinel.glb",
+		"scale": Vector3(0.70, 0.70, 0.70),
+		"bar_h": 4.65,
+		"coll_r": 1.25,
+		"tint": Color(1.0, 0.84, 0.64),
+		"str": 0.18,
+		"palette": {}
+	},
+	"boss_stalker": {
+		"path": "res://assets/models/bosses/boss_stalker.glb",
+		"scale": Vector3(0.84, 0.84, 0.84),
+		"bar_h": 4.65,
+		"coll_r": 1.30,
+		"tint": Color(0.86, 0.62, 1.0),
+		"str": 0.28,
+		"palette": {}
+	},
+	"boss_overlord": {
+		"path": "res://assets/models/bosses/boss_overlord.glb",
+		"scale": Vector3(0.76, 0.76, 0.76),
+		"bar_h": 5.05,
+		"coll_r": 1.40,
+		"tint": Color(1.0, 0.62, 0.58),
+		"str": 0.28,
+		"palette": {}
+	}
+}
+
 var enemy_id: String = "scout_bot"
 var anchor_pos: Vector3 = Vector3.ZERO
 var is_boss: bool = false
@@ -19,6 +144,7 @@ var aggro_range: float = 16.0
 var enemy_color: Color = Color.RED
 
 var _mesh_root: Node3D
+var _anim: AnimationPlayer
 var _hp_bar_root: Node3D
 var _hp_fill: MeshInstance3D
 var _telegraph_line: MeshInstance3D
@@ -34,6 +160,7 @@ var _charge_burst: float = 0.0
 var _charge_dir: Vector3 = Vector3.FORWARD
 var _boss_pattern: int = 0
 var _bob_t: float = 0.0
+var _attack_anim_timer: float = 0.0
 var _flash_meshes: Array[MeshInstance3D] = []
 
 func setup(p_enemy_id: String, p_anchor: Vector3) -> void:
@@ -57,52 +184,67 @@ func _ready() -> void:
 	collision_layer = 4
 	collision_mask = 1 | 2
 
-	var info: Dictionary = GameData.ENEMIES.get(enemy_id, GameData.ENEMIES["scout_bot"])
-	var sc := float(info["scale"])
+	var cfg: Dictionary = ENEMY_MODEL_CONFIG.get(enemy_id, ENEMY_MODEL_CONFIG["scout_bot"])
+	var model_h: float = float(cfg["bar_h"])
+	var sc := model_h / 2.25
+	var coll_r: float = float(cfg.get("coll_r", 0.65))
 
 	var cs := CollisionShape3D.new()
 	var cap := CapsuleShape3D.new()
-	cap.radius = 0.55 * sc
-	cap.height = 1.65 * sc
+	cap.radius = coll_r
+	cap.height = model_h
 	cs.shape = cap
-	cs.position = Vector3(0, 0.85 * sc, 0)
+	cs.position = Vector3(0, model_h * 0.5, 0)
 	add_child(cs)
 
-	_mesh_root = MechaMeshFactory.build_enemy_mesh(enemy_id)
-	add_child(_mesh_root)
-	_collect_meshes(_mesh_root)
+	AssetLibrary.add_contact_shadow(self, 1.35 * sc)
+	if is_boss:
+		var aura := AssetLibrary.make_textured_ring(2.75, enemy_color, 0.82)
+		aura.position = Vector3(0, 0.06, 0)
+		add_child(aura)
 
-	_build_overhead_bar(sc)
+	var loaded := AssetLibrary.spawn_character_model(
+		cfg["path"],
+		cfg["scale"],
+		180.0,
+		cfg["palette"],
+		cfg["tint"],
+		float(cfg["str"]),
+		[],
+		0.22
+	)
+	_mesh_root = loaded["root"]
+	_anim = loaded["anim"]
+	_flash_meshes = loaded["meshes"]
+	add_child(_mesh_root)
+	AssetLibrary.play_best_anim(_anim, ["idle"])
+
+	_build_overhead_bar(model_h, sc)
 	_build_telegraphs(sc)
 
 	_patrol_target = anchor_pos
 	_cd_timer = randf_range(0.5, fire_cd)
 
-func _collect_meshes(node: Node) -> void:
-	for ch in node.get_children():
-		if ch is MeshInstance3D:
-			_flash_meshes.append(ch)
-		_collect_meshes(ch)
-
-func _build_overhead_bar(sc: float) -> void:
+func _build_overhead_bar(model_h: float, sc: float) -> void:
 	_hp_bar_root = Node3D.new()
-	_hp_bar_root.position = Vector3(0, 2.25 * sc, 0)
+	_hp_bar_root.position = Vector3(0, model_h + 0.45, 0)
 	add_child(_hp_bar_root)
 
+	var w := 1.65 * minf(1.65, sc)
 	var bg := MeshInstance3D.new()
 	var bgm := BoxMesh.new()
-	bgm.size = Vector3(1.5 * min(1.5, sc), 0.16, 0.06)
+	bgm.size = Vector3(w, 0.18, 0.06)
 	bg.mesh = bgm
 	var bg_mat := StandardMaterial3D.new()
 	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	bg_mat.albedo_color = Color(0.10, 0.12, 0.16, 0.9)
+	bg_mat.albedo_color = Color(0.08, 0.10, 0.14, 0.92)
 	bg.material_override = bg_mat
 	bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_hp_bar_root.add_child(bg)
 
 	_hp_fill = MeshInstance3D.new()
 	var fm := BoxMesh.new()
-	fm.size = Vector3(1.42 * min(1.5, sc), 0.12, 0.08)
+	fm.size = Vector3(w - 0.08, 0.13, 0.08)
 	_hp_fill.mesh = fm
 	var f_mat := StandardMaterial3D.new()
 	f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -110,12 +252,12 @@ func _build_overhead_bar(sc: float) -> void:
 	_hp_fill.material_override = f_mat
 	_hp_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_hp_bar_root.add_child(_hp_fill)
-	_hp_bar_root.visible = is_boss
+	_hp_bar_root.visible = false
 
 func _build_telegraphs(sc: float) -> void:
 	_telegraph_line = MeshInstance3D.new()
 	var lm := BoxMesh.new()
-	lm.size = Vector3(0.14, 0.05, 16.0)
+	lm.size = Vector3(0.14, 0.04, 16.0)
 	_telegraph_line.mesh = lm
 	var lmat := StandardMaterial3D.new()
 	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
@@ -126,18 +268,10 @@ func _build_telegraphs(sc: float) -> void:
 	_telegraph_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_telegraph_line)
 
-	_slam_ring = MeshInstance3D.new()
-	_slam_ring.mesh = MechaMeshFactory.make_ring_mesh(0.82, 1.0, 24)
-	var slam_r := 4.6 * sc * 0.55
-	_slam_ring.scale = Vector3(slam_r, 0.22, slam_r)
-	var rmat := StandardMaterial3D.new()
-	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rmat.albedo_color = Color(1.0, 0.25, 0.18, 0.65)
-	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_slam_ring.material_override = rmat
-	_slam_ring.position = Vector3(0, 0.06, 0)
+	var slam_r := 4.8 * minf(1.4, sc)
+	_slam_ring = AssetLibrary.make_textured_ring(slam_r, Color(1.0, 0.24, 0.18), 0.9)
+	_slam_ring.position = Vector3(0, 0.08, 0)
 	_slam_ring.visible = false
-	_slam_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_slam_ring)
 
 func _physics_process(delta: float) -> void:
@@ -145,8 +279,8 @@ func _physics_process(delta: float) -> void:
 		return
 	_bob_t += delta
 	_cd_timer -= delta
+	_attack_anim_timer = max(0.0, _attack_anim_timer - delta)
 
-	# Keep overhead bar facing camera cleanly
 	if is_instance_valid(_hp_bar_root):
 		var cam := get_viewport().get_camera_3d()
 		if cam:
@@ -168,7 +302,6 @@ func _physics_process(delta: float) -> void:
 	var info: Dictionary = GameData.ENEMIES.get(enemy_id, GameData.ENEMIES["scout_bot"])
 	var ai_type := str(info["ai"])
 
-	# Leash if player ran into Hub City or too far from anchor
 	var dist_anchor := Vector2(global_position.x - anchor_pos.x, global_position.z - anchor_pos.z).length()
 	if player_in_hub or dist_to_player > aggro_range or dist_anchor > 28.0:
 		_telegraph_line.visible = false
@@ -188,9 +321,9 @@ func _physics_process(delta: float) -> void:
 		else:
 			velocity = Vector3.ZERO
 		_move_and_clamp()
+		_update_anim(ai_type)
 		return
 
-	# Active combat AI
 	_face_dir(dir_to_player, delta)
 
 	match ai_type:
@@ -199,7 +332,7 @@ func _physics_process(delta: float) -> void:
 				velocity = Vector3.ZERO
 				_sniper_charge -= delta
 				_telegraph_line.visible = true
-				_telegraph_line.global_position = global_position + _sniper_aim_dir * 8.0 + Vector3(0, 0.9, 0)
+				_telegraph_line.global_position = global_position + _sniper_aim_dir * 8.0 + Vector3(0, 1.0, 0)
 				_telegraph_line.look_at(_telegraph_line.global_position + _sniper_aim_dir, Vector3.UP)
 				if _sniper_charge <= 0.0:
 					_telegraph_line.visible = false
@@ -220,7 +353,7 @@ func _physics_process(delta: float) -> void:
 			if _charge_burst > 0.0:
 				_charge_burst -= delta
 				velocity = _charge_dir * (speed * 3.1)
-				if dist_to_player < 1.6 and player.has_method("take_damage"):
+				if dist_to_player < 1.75 and player.has_method("take_damage"):
 					player.take_damage(damage)
 					_charge_burst = 0.0
 			elif _charge_windup > 0.0:
@@ -232,6 +365,7 @@ func _physics_process(delta: float) -> void:
 				if _charge_windup <= 0.0:
 					_telegraph_line.visible = false
 					_charge_burst = 0.42
+					_attack_anim_timer = 0.4
 			else:
 				velocity = dir_to_player * speed
 				if _cd_timer <= 0.0 and dist_to_player <= attack_range:
@@ -246,9 +380,9 @@ func _physics_process(delta: float) -> void:
 				_slam_ring.visible = true
 				if _charge_windup <= 0.0:
 					_slam_ring.visible = false
-					WorldEffects.spawn_nova_ring(get_parent(), global_position, 5.2, enemy_color)
+					WorldEffects.spawn_nova_ring(get_parent(), global_position, 5.4, enemy_color)
 					SoundFX.play("explosion", -7.0)
-					if dist_to_player <= 5.2 and player.has_method("take_damage"):
+					if dist_to_player <= 5.4 and player.has_method("take_damage"):
 						player.take_damage(damage * 1.35)
 			else:
 				if dist_to_player > 7.5:
@@ -260,7 +394,7 @@ func _physics_process(delta: float) -> void:
 					_cd_timer = fire_cd
 					_execute_boss_pattern(dir_to_player, dist_to_player)
 
-		_: # shooter / hover / gunner
+		_:
 			var preferred := 6.5 if ai_type == "hover" else 7.8
 			if dist_to_player > preferred:
 				velocity = dir_to_player * speed
@@ -277,19 +411,26 @@ func _physics_process(delta: float) -> void:
 					_fire_shot(dir_to_player, 17.5, false)
 
 	_move_and_clamp()
+	_update_anim(ai_type)
 
+func _update_anim(ai_type: String) -> void:
 	if ai_type == "hover" and is_instance_valid(_mesh_root):
-		_mesh_root.position.y = sin(_bob_t * 5.0) * 0.18
+		_mesh_root.position.y = 0.45 + sin(_bob_t * 5.0) * 0.18
+	if _attack_anim_timer > 0.0:
+		AssetLibrary.play_best_anim(_anim, ["shoot", "attack", "swordslash", "punch"])
+	elif Vector2(velocity.x, velocity.z).length() > 0.45:
+		AssetLibrary.play_best_anim(_anim, ["run", "walk"])
+	else:
+		AssetLibrary.play_best_anim(_anim, ["idle"])
 
 func _execute_boss_pattern(dir: Vector3, dist_to_player: float) -> void:
 	_boss_pattern = (_boss_pattern + 1) % 3
+	_attack_anim_timer = 0.45
 	match _boss_pattern:
 		0:
-			# Targeted 3-round heavy fan
 			for off in [-0.24, 0.0, 0.24]:
 				_fire_shot(dir.rotated(Vector3.UP, off), 19.5, false)
 		1:
-			# 8-way radial plasma burst
 			for i in 8:
 				var ang := float(i) / 8.0 * TAU + _bob_t * 0.5
 				_fire_shot(Vector3(cos(ang), 0.0, sin(ang)), 15.5, false)
@@ -301,9 +442,10 @@ func _execute_boss_pattern(dir: Vector3, dist_to_player: float) -> void:
 					_fire_shot(dir.rotated(Vector3.UP, off), 22.0, false)
 
 func _fire_shot(dir: Vector3, spd: float, is_pierce: bool) -> void:
+	_attack_anim_timer = 0.35
 	var p := Projectile.new()
-	var origin := global_position + Vector3(0, 1.0, 0) + dir * 0.9
-	p.setup(origin, dir, spd, damage, attack_range + 3.0, false, enemy_color, is_pierce, 0.0, 1.15 if is_boss else 0.95, self)
+	var origin := global_position + Vector3(0, 1.15, 0) + dir * 1.05
+	p.setup(origin, dir, spd, damage, attack_range + 3.0, false, enemy_color, is_pierce, 0.0, 1.2 if is_boss else 0.95, self)
 	get_parent().add_child(p)
 	WorldEffects.spawn_muzzle_flash(get_parent(), origin, enemy_color)
 
@@ -317,7 +459,6 @@ func _move_and_clamp() -> void:
 	velocity.y = 0.0
 	move_and_slide()
 	position.y = 0.0
-	# Keep bots outside Hub City safe perimeter
 	var p2 := Vector2(global_position.x, global_position.z)
 	if p2.length() < 28.0:
 		var push := p2.normalized()
@@ -335,21 +476,17 @@ func take_damage(amount: float, attacker: Node = null) -> void:
 	SoundFX.play("hit", -11.0)
 	WorldEffects.spawn_damage_number(get_parent(), global_position, int(round(amount)), amount >= 45.0, false)
 
-	# Update overhead bar
-	_hp_bar_root.visible = true
+	_hp_bar_root.visible = not is_boss
 	var ratio := clampf(hp / max_hp, 0.0, 1.0)
 	_hp_fill.scale.x = max(0.02, ratio)
 
-	# Hit flash
-	for m in _flash_meshes:
-		if is_instance_valid(m):
-			m.scale = Vector3.ONE * 1.08
+	if is_instance_valid(_mesh_root):
+		_mesh_root.scale = Vector3.ONE * 1.08
 	var tw := create_tween()
 	tw.tween_interval(0.07)
 	tw.tween_callback(func():
-		for m in _flash_meshes:
-			if is_instance_valid(m):
-				m.scale = Vector3.ONE
+		if is_instance_valid(_mesh_root):
+			_mesh_root.scale = Vector3.ONE
 	)
 
 	if hp <= 0.0:
@@ -360,16 +497,14 @@ func _die() -> void:
 		return
 	is_dead = true
 	var info: Dictionary = GameData.ENEMIES.get(enemy_id, GameData.ENEMIES["scout_bot"])
-	WorldEffects.spawn_explosion(get_parent(), global_position + Vector3(0, 0.9, 0), enemy_color, 1.8 if is_boss else 1.0)
+	WorldEffects.spawn_explosion(get_parent(), global_position + Vector3(0, 1.0, 0), enemy_color, 1.9 if is_boss else 1.15)
 	SoundFX.play("explosion", -4.0 if is_boss else -8.0)
 
-	# Spawn physical Scrap drop
 	var scrap_amt := randi_range(int(info["scrap_min"]), int(info["scrap_max"]))
 	var scrap_drop := LootPickup.new()
 	scrap_drop.setup_scrap(global_position, scrap_amt)
 	get_parent().add_child(scrap_drop)
 
-	# Spawn physical Material / Boss Relic drop
 	var mat_id := str(info.get("drop_material", ""))
 	var chance := float(info.get("drop_chance", 0.0))
 	if not mat_id.is_empty() and randf() <= chance:
@@ -377,7 +512,6 @@ func _die() -> void:
 		mat_drop.setup_material(global_position + Vector3(0.4, 0, 0.4), mat_id, 1)
 		get_parent().add_child(mat_drop)
 
-	# Occasional Repair Orb drop
 	if is_boss or randf() < 0.22:
 		var heal_drop := LootPickup.new()
 		heal_drop.setup_heal(global_position + Vector3(-0.4, 0, -0.3), 35 if is_boss else 18)

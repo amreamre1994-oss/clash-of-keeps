@@ -43,36 +43,66 @@ func _ready() -> void:
 
 	var cs := CollisionShape3D.new()
 	var sh := SphereShape3D.new()
-	sh.radius = 0.32 * proj_scale
+	sh.radius = 0.36 * proj_scale
 	cs.shape = sh
 	add_child(cs)
 
-	var mi := MeshInstance3D.new()
-	if pierce:
-		var cm := CylinderMesh.new()
-		cm.top_radius = 0.12 * proj_scale
-		cm.bottom_radius = 0.12 * proj_scale
-		cm.height = 1.35 * proj_scale
-		cm.radial_segments = 8
-		mi.mesh = cm
-		mi.rotation_degrees.x = 90.0
-	else:
-		var sm := SphereMesh.new()
-		sm.radius = 0.24 * proj_scale
-		sm.height = 0.48 * proj_scale
-		sm.radial_segments = 10
-		sm.rings = 6
-		mi.mesh = sm
+	var comet_col := Color(1.0, 0.56, 0.14).lerp(color, 0.40)
 
-	var m := StandardMaterial3D.new()
-	m.albedo_color = color.lightened(0.35)
-	m.emission_enabled = true
-	m.emission = color
-	m.emission_energy_multiplier = 3.0
-	m.roughness = 0.2
-	mi.material_override = m
+	# Elongated hot comet core
+	var mi := MeshInstance3D.new()
+	var cm := CapsuleMesh.new()
+	cm.radius = (0.12 if pierce else 0.15) * proj_scale
+	cm.height = (1.45 if pierce else 0.52) * proj_scale
+	mi.mesh = cm
+	mi.rotation_degrees.x = 90.0
+
+	var core_mat := StandardMaterial3D.new()
+	core_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	core_mat.albedo_color = Color(1.0, 0.92, 0.65).lerp(color, 0.30)
+	mi.material_override = core_mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
+
+	# Outer fiery plasma fireball halo
+	var glow := Sprite3D.new()
+	glow.texture = AssetLibrary.get_tex("res://assets/textures/vfx_glow.png")
+	glow.pixel_size = 0.013 * proj_scale
+	var gmat := StandardMaterial3D.new()
+	gmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	gmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	gmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	gmat.albedo_texture = glow.texture
+	gmat.albedo_color = comet_col
+	gmat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
+	gmat.billboard_keep_scale = true
+	glow.material_override = gmat
+	glow.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(glow)
+
+	# Crisp plasma-fire comet tail
+	var trail := CPUParticles3D.new()
+	trail.emitting = true
+	trail.amount = 14
+	trail.lifetime = 0.22
+	var qm := QuadMesh.new()
+	qm.size = Vector2(0.24 * proj_scale, 0.24 * proj_scale)
+	var tmat := StandardMaterial3D.new()
+	tmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	tmat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	tmat.albedo_texture = glow.texture
+	tmat.albedo_color = Color(1.0, 0.45, 0.10).lerp(color, 0.45)
+	tmat.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	tmat.billboard_keep_scale = true
+	qm.material = tmat
+	trail.mesh = qm
+	trail.direction = Vector3(0, 0, 1)
+	trail.spread = 14.0
+	trail.initial_velocity_min = 2.0
+	trail.initial_velocity_max = 5.0
+	trail.gravity = Vector3.ZERO
+	add_child(trail)
 
 	look_at(position + direction, Vector3.UP)
 	body_entered.connect(_on_body_entered)

@@ -45,18 +45,60 @@ func _set_random_pop() -> void:
 
 func _ready() -> void:
 	add_to_group("pickups")
-	_mesh_holder = MechaMeshFactory.build_loot_mesh(item_type, pickup_color, is_boss_relic)
+	AssetLibrary.add_contact_shadow(self, 0.75 if is_boss_relic else 0.52)
+
+	var model_path := "res://assets/models/loot/scrap_gear.glb"
+	var h := 0.58
+	if item_type == "heal":
+		model_path = "res://assets/models/loot/heal_heart.glb"
+		h = 0.62
+	elif is_boss_relic:
+		model_path = "res://assets/models/arena/chest_gold.glb"
+		h = 0.95
+	elif material_id == "energy_cell":
+		model_path = "res://assets/models/loot/energy_tank.glb"
+		h = 0.72
+	elif item_type == "material":
+		model_path = "res://assets/models/loot/chip_board.glb"
+		h = 0.64
+
+	var loaded := AssetLibrary.spawn_normalized_model(model_path, h, 0.0, pickup_color, 0.22 if is_boss_relic else 0.15)
+	_mesh_holder = loaded["root"]
+	_mesh_holder.position.y = 0.25
 	add_child(_mesh_holder)
 
+	var ring := AssetLibrary.make_textured_ring(0.95 if is_boss_relic else 0.58, pickup_color, 0.75)
+	ring.position.y = 0.06
+	add_child(ring)
+
 	if is_boss_relic:
+		# Tall glowing golden relic beacon beam
+		var beam := MeshInstance3D.new()
+		var cm := CylinderMesh.new()
+		cm.top_radius = 0.14
+		cm.bottom_radius = 0.26
+		cm.height = 5.5
+		cm.radial_segments = 12
+		beam.mesh = cm
+		var bm := StandardMaterial3D.new()
+		bm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		bm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		bm.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+		bm.albedo_color = Color(pickup_color.r, pickup_color.g, pickup_color.b, 0.45)
+		beam.material_override = bm
+		beam.position = Vector3(0, 2.8, 0)
+		beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(beam)
+
 		var mat_info: Dictionary = GameData.MATERIALS.get(material_id, {})
 		var lbl := Label3D.new()
 		lbl.text = mat_info.get("name_ar", "")
 		lbl.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		lbl.font_size = 42
-		lbl.outline_size = 8
+		lbl.font_size = 46
+		lbl.pixel_size = 0.007
+		lbl.outline_size = 10
 		lbl.modulate = pickup_color.lightened(0.25)
-		lbl.position = Vector3(0, 1.65, 0)
+		lbl.position = Vector3(0, 1.85, 0)
 		add_child(lbl)
 
 func _process(delta: float) -> void:
@@ -65,17 +107,17 @@ func _process(delta: float) -> void:
 	_age += delta
 
 	# Pop physics
-	if position.y > 0.1 or _pop_vel.y > 0.0:
+	if position.y > 0.05 or _pop_vel.y > 0.0:
 		position += _pop_vel * delta
 		_pop_vel.y -= 16.0 * delta
-		if position.y <= 0.08:
-			position.y = 0.08
+		if position.y <= 0.04:
+			position.y = 0.04
 			_pop_vel = Vector3.ZERO
 
 	# Spin & bob
 	if is_instance_valid(_mesh_holder):
-		_mesh_holder.rotation.y += delta * 2.4
-		_mesh_holder.position.y = sin(_age * 3.5) * 0.12
+		_mesh_holder.rotation.y += delta * 2.2
+		_mesh_holder.position.y = 0.24 + sin(_age * 3.5) * 0.12
 
 	# Magnetic pull & collection by player
 	var player := get_tree().get_first_node_in_group("player") as Node3D
@@ -90,7 +132,6 @@ func _process(delta: float) -> void:
 		if dist < 1.35:
 			collect()
 
-	# Despawn regular drops after 50s (never despawn boss relics!)
 	if not is_boss_relic and _age > 50.0:
 		queue_free()
 
