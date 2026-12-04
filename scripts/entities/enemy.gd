@@ -1,0 +1,389 @@
+class_name EnemyBot
+extends CharacterBody3D
+
+signal defeated(enemy_id: String, is_boss: bool, anchor_pos: Vector3)
+
+var enemy_id: String = "scout_bot"
+var anchor_pos: Vector3 = Vector3.ZERO
+var is_boss: bool = false
+var is_dead: bool = false
+var display_name_ar: String = "روبوت"
+
+var max_hp: float = 60.0
+var hp: float = 60.0
+var speed: float = 4.0
+var damage: float = 8.0
+var fire_cd: float = 1.6
+var attack_range: float = 10.5
+var aggro_range: float = 16.0
+var enemy_color: Color = Color.RED
+
+var _mesh_root: Node3D
+var _hp_bar_root: Node3D
+var _hp_fill: MeshInstance3D
+var _telegraph_line: MeshInstance3D
+var _slam_ring: MeshInstance3D
+
+var _cd_timer: float = 0.8
+var _patrol_target: Vector3 = Vector3.ZERO
+var _patrol_timer: float = 0.0
+var _sniper_charge: float = 0.0
+var _sniper_aim_dir: Vector3 = Vector3.FORWARD
+var _charge_windup: float = 0.0
+var _charge_burst: float = 0.0
+var _charge_dir: Vector3 = Vector3.FORWARD
+var _boss_pattern: int = 0
+var _bob_t: float = 0.0
+var _flash_meshes: Array[MeshInstance3D] = []
+
+func setup(p_enemy_id: String, p_anchor: Vector3) -> void:
+	enemy_id = p_enemy_id
+	anchor_pos = p_anchor
+	position = p_anchor
+	var info: Dictionary = GameData.ENEMIES.get(enemy_id, GameData.ENEMIES["scout_bot"])
+	display_name_ar = info["name_ar"]
+	is_boss = bool(info["is_boss"])
+	max_hp = float(info["max_hp"])
+	hp = max_hp
+	speed = float(info["speed"])
+	damage = float(info["damage"])
+	fire_cd = float(info["fire_cd"])
+	attack_range = float(info["range"])
+	aggro_range = float(info["aggro_range"])
+	enemy_color = info["color"]
+
+func _ready() -> void:
+	add_to_group("enemies")
+	collision_layer = 4
+	collision_mask = 1 | 2
+
+	var info: Dictionary = GameData.ENEMIES.get(enemy_id, GameData.ENEMIES["scout_bot"])
+	var sc := float(info["scale"])
+
+	var cs := CollisionShape3D.new()
+	var cap := CapsuleShape3D.new()
+	cap.radius = 0.55 * sc
+	cap.height = 1.65 * sc
+	cs.shape = cap
+	cs.position = Vector3(0, 0.85 * sc, 0)
+	add_child(cs)
+
+	_mesh_root = MechaMeshFactory.build_enemy_mesh(enemy_id)
+	add_child(_mesh_root)
+	_collect_meshes(_mesh_root)
+
+	_build_overhead_bar(sc)
+	_build_telegraphs(sc)
+
+	_patrol_target = anchor_pos
+	_cd_timer = randf_range(0.5, fire_cd)
+
+func _collect_meshes(node: Node) -> void:
+	for ch in node.get_children():
+		if ch is MeshInstance3D:
+			_flash_meshes.append(ch)
+		_collect_meshes(ch)
+
+func _build_overhead_bar(sc: float) -> void:
+	_hp_bar_root = Node3D.new()
+	_hp_bar_root.position = Vector3(0, 2.25 * sc, 0)
+	add_child(_hp_bar_root)
+
+	var bg := MeshInstance3D.new()
+	var bgm := BoxMesh.new()
+	bgm.size = Vector3(1.5 * min(1.5, sc), 0.16, 0.06)
+	bg.mesh = bgm
+	var bg_mat := StandardMaterial3D.new()
+	bg_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	bg_mat.albedo_color = Color(0.10, 0.12, 0.16, 0.9)
+	bg.material_override = bg_mat
+	bg.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hp_bar_root.add_child(bg)
+
+	_hp_fill = MeshInstance3D.new()
+	var fm := BoxMesh.new()
+	fm.size = Vector3(1.42 * min(1.5, sc), 0.12, 0.08)
+	_hp_fill.mesh = fm
+	var f_mat := StandardMaterial3D.new()
+	f_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	f_mat.albedo_color = Color(1.0, 0.72, 0.15) if is_boss else Color(0.96, 0.25, 0.25)
+	_hp_fill.material_override = f_mat
+	_hp_fill.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_hp_bar_root.add_child(_hp_fill)
+	_hp_bar_root.visible = is_boss
+
+func _build_telegraphs(sc: float) -> void:
+	_telegraph_line = MeshInstance3D.new()
+	var lm := BoxMesh.new()
+	lm.size = Vector3(0.14, 0.05, 16.0)
+	_telegraph_line.mesh = lm
+	var lmat := StandardMaterial3D.new()
+	lmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	lmat.albedo_color = Color(1.0, 0.2, 0.2, 0.85)
+	lmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_telegraph_line.material_override = lmat
+	_telegraph_line.visible = false
+	_telegraph_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_telegraph_line)
+
+	_slam_ring = MeshInstance3D.new()
+	_slam_ring.mesh = MechaMeshFactory.make_ring_mesh(0.82, 1.0, 24)
+	var slam_r := 4.6 * sc * 0.55
+	_slam_ring.scale = Vector3(slam_r, 0.22, slam_r)
+	var rmat := StandardMaterial3D.new()
+	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	rmat.albedo_color = Color(1.0, 0.25, 0.18, 0.65)
+	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_slam_ring.material_override = rmat
+	_slam_ring.position = Vector3(0, 0.06, 0)
+	_slam_ring.visible = false
+	_slam_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_slam_ring)
+
+func _physics_process(delta: float) -> void:
+	if is_dead:
+		return
+	_bob_t += delta
+	_cd_timer -= delta
+
+	# Keep overhead bar facing camera cleanly
+	if is_instance_valid(_hp_bar_root):
+		var cam := get_viewport().get_camera_3d()
+		if cam:
+			_hp_bar_root.look_at(cam.global_position, Vector3.UP)
+
+	var player := get_tree().get_first_node_in_group("player") as Node3D
+	var dist_to_player := 999.0
+	var dir_to_player := Vector3.FORWARD
+	var player_in_hub := false
+
+	if player:
+		var diff := player.global_position - global_position
+		diff.y = 0.0
+		dist_to_player = diff.length()
+		if dist_to_player > 0.05:
+			dir_to_player = diff / dist_to_player
+		player_in_hub = Vector2(player.global_position.x, player.global_position.z).length() < 26.5
+
+	var info: Dictionary = GameData.ENEMIES.get(enemy_id, GameData.ENEMIES["scout_bot"])
+	var ai_type := str(info["ai"])
+
+	# Leash if player ran into Hub City or too far from anchor
+	var dist_anchor := Vector2(global_position.x - anchor_pos.x, global_position.z - anchor_pos.z).length()
+	if player_in_hub or dist_to_player > aggro_range or dist_anchor > 28.0:
+		_telegraph_line.visible = false
+		_slam_ring.visible = false
+		_sniper_charge = 0.0
+		_charge_windup = 0.0
+		_patrol_timer -= delta
+		if _patrol_timer <= 0.0:
+			_patrol_timer = randf_range(2.2, 4.0)
+			var ang := randf() * TAU
+			_patrol_target = anchor_pos + Vector3(cos(ang), 0.0, sin(ang)) * randf_range(1.5, 5.0)
+		var p_diff := _patrol_target - global_position
+		p_diff.y = 0.0
+		if p_diff.length() > 0.6:
+			velocity = p_diff.normalized() * (speed * 0.55)
+			_face_dir(p_diff.normalized(), delta)
+		else:
+			velocity = Vector3.ZERO
+		_move_and_clamp()
+		return
+
+	# Active combat AI
+	_face_dir(dir_to_player, delta)
+
+	match ai_type:
+		"sniper":
+			if _sniper_charge > 0.0:
+				velocity = Vector3.ZERO
+				_sniper_charge -= delta
+				_telegraph_line.visible = true
+				_telegraph_line.global_position = global_position + _sniper_aim_dir * 8.0 + Vector3(0, 0.9, 0)
+				_telegraph_line.look_at(_telegraph_line.global_position + _sniper_aim_dir, Vector3.UP)
+				if _sniper_charge <= 0.0:
+					_telegraph_line.visible = false
+					_fire_shot(_sniper_aim_dir, 36.0, true)
+			else:
+				if dist_to_player > attack_range * 0.85:
+					velocity = dir_to_player * speed
+				elif dist_to_player < 7.0:
+					velocity = -dir_to_player * (speed * 0.75)
+				else:
+					velocity = Vector3.ZERO
+				if _cd_timer <= 0.0 and dist_to_player <= attack_range:
+					_sniper_charge = 0.65
+					_sniper_aim_dir = dir_to_player
+					_cd_timer = fire_cd
+
+		"charger":
+			if _charge_burst > 0.0:
+				_charge_burst -= delta
+				velocity = _charge_dir * (speed * 3.1)
+				if dist_to_player < 1.6 and player.has_method("take_damage"):
+					player.take_damage(damage)
+					_charge_burst = 0.0
+			elif _charge_windup > 0.0:
+				velocity = Vector3.ZERO
+				_charge_windup -= delta
+				_telegraph_line.visible = true
+				_telegraph_line.global_position = global_position + _charge_dir * 4.5 + Vector3(0, 0.15, 0)
+				_telegraph_line.look_at(_telegraph_line.global_position + _charge_dir, Vector3.UP)
+				if _charge_windup <= 0.0:
+					_telegraph_line.visible = false
+					_charge_burst = 0.42
+			else:
+				velocity = dir_to_player * speed
+				if _cd_timer <= 0.0 and dist_to_player <= attack_range:
+					_charge_windup = 0.48
+					_charge_dir = dir_to_player
+					_cd_timer = fire_cd
+
+		"boss":
+			if _charge_windup > 0.0:
+				velocity = Vector3.ZERO
+				_charge_windup -= delta
+				_slam_ring.visible = true
+				if _charge_windup <= 0.0:
+					_slam_ring.visible = false
+					WorldEffects.spawn_nova_ring(get_parent(), global_position, 5.2, enemy_color)
+					SoundFX.play("explosion", -7.0)
+					if dist_to_player <= 5.2 and player.has_method("take_damage"):
+						player.take_damage(damage * 1.35)
+			else:
+				if dist_to_player > 7.5:
+					velocity = dir_to_player * speed
+				else:
+					var strafe := Vector3(-dir_to_player.z, 0.0, dir_to_player.x)
+					velocity = strafe * (speed * 0.65)
+				if _cd_timer <= 0.0 and dist_to_player <= attack_range:
+					_cd_timer = fire_cd
+					_execute_boss_pattern(dir_to_player, dist_to_player)
+
+		_: # shooter / hover / gunner
+			var preferred := 6.5 if ai_type == "hover" else 7.8
+			if dist_to_player > preferred:
+				velocity = dir_to_player * speed
+			else:
+				var strafe_sign := 1.0 if int(_bob_t * 0.6) % 2 == 0 else -1.0
+				var strafe := Vector3(-dir_to_player.z, 0.0, dir_to_player.x) * strafe_sign
+				velocity = strafe * (speed * 0.55)
+			if _cd_timer <= 0.0 and dist_to_player <= attack_range:
+				_cd_timer = fire_cd
+				if ai_type == "gunner":
+					for off in [-0.18, 0.0, 0.18]:
+						_fire_shot(dir_to_player.rotated(Vector3.UP, off), 18.0, false)
+				else:
+					_fire_shot(dir_to_player, 17.5, false)
+
+	_move_and_clamp()
+
+	if ai_type == "hover" and is_instance_valid(_mesh_root):
+		_mesh_root.position.y = sin(_bob_t * 5.0) * 0.18
+
+func _execute_boss_pattern(dir: Vector3, dist_to_player: float) -> void:
+	_boss_pattern = (_boss_pattern + 1) % 3
+	match _boss_pattern:
+		0:
+			# Targeted 3-round heavy fan
+			for off in [-0.24, 0.0, 0.24]:
+				_fire_shot(dir.rotated(Vector3.UP, off), 19.5, false)
+		1:
+			# 8-way radial plasma burst
+			for i in 8:
+				var ang := float(i) / 8.0 * TAU + _bob_t * 0.5
+				_fire_shot(Vector3(cos(ang), 0.0, sin(ang)), 15.5, false)
+		2:
+			if dist_to_player < 7.0:
+				_charge_windup = 0.65
+			else:
+				for off in [-0.12, 0.12]:
+					_fire_shot(dir.rotated(Vector3.UP, off), 22.0, false)
+
+func _fire_shot(dir: Vector3, spd: float, is_pierce: bool) -> void:
+	var p := Projectile.new()
+	var origin := global_position + Vector3(0, 1.0, 0) + dir * 0.9
+	p.setup(origin, dir, spd, damage, attack_range + 3.0, false, enemy_color, is_pierce, 0.0, 1.15 if is_boss else 0.95, self)
+	get_parent().add_child(p)
+	WorldEffects.spawn_muzzle_flash(get_parent(), origin, enemy_color)
+
+func _face_dir(dir: Vector3, delta: float) -> void:
+	if dir.length_squared() < 0.01:
+		return
+	var yaw := atan2(-dir.x, -dir.z)
+	_mesh_root.rotation.y = lerp_angle(_mesh_root.rotation.y, yaw, min(1.0, delta * 10.0))
+
+func _move_and_clamp() -> void:
+	velocity.y = 0.0
+	move_and_slide()
+	position.y = 0.0
+	# Keep bots outside Hub City safe perimeter
+	var p2 := Vector2(global_position.x, global_position.z)
+	if p2.length() < 28.0:
+		var push := p2.normalized()
+		if push.length_squared() < 0.01:
+			push = Vector2.RIGHT
+		global_position.x = push.x * 28.2
+		global_position.z = push.y * 28.2
+
+func take_damage(amount: float, attacker: Node = null) -> void:
+	if is_dead:
+		return
+	hp = max(0.0, hp - amount)
+	if attacker and attacker.has_method("on_hit_enemy"):
+		attacker.on_hit_enemy()
+	SoundFX.play("hit", -11.0)
+	WorldEffects.spawn_damage_number(get_parent(), global_position, int(round(amount)), amount >= 45.0, false)
+
+	# Update overhead bar
+	_hp_bar_root.visible = true
+	var ratio := clampf(hp / max_hp, 0.0, 1.0)
+	_hp_fill.scale.x = max(0.02, ratio)
+
+	# Hit flash
+	for m in _flash_meshes:
+		if is_instance_valid(m):
+			m.scale = Vector3.ONE * 1.08
+	var tw := create_tween()
+	tw.tween_interval(0.07)
+	tw.tween_callback(func():
+		for m in _flash_meshes:
+			if is_instance_valid(m):
+				m.scale = Vector3.ONE
+	)
+
+	if hp <= 0.0:
+		_die()
+
+func _die() -> void:
+	if is_dead:
+		return
+	is_dead = true
+	var info: Dictionary = GameData.ENEMIES.get(enemy_id, GameData.ENEMIES["scout_bot"])
+	WorldEffects.spawn_explosion(get_parent(), global_position + Vector3(0, 0.9, 0), enemy_color, 1.8 if is_boss else 1.0)
+	SoundFX.play("explosion", -4.0 if is_boss else -8.0)
+
+	# Spawn physical Scrap drop
+	var scrap_amt := randi_range(int(info["scrap_min"]), int(info["scrap_max"]))
+	var scrap_drop := LootPickup.new()
+	scrap_drop.setup_scrap(global_position, scrap_amt)
+	get_parent().add_child(scrap_drop)
+
+	# Spawn physical Material / Boss Relic drop
+	var mat_id := str(info.get("drop_material", ""))
+	var chance := float(info.get("drop_chance", 0.0))
+	if not mat_id.is_empty() and randf() <= chance:
+		var mat_drop := LootPickup.new()
+		mat_drop.setup_material(global_position + Vector3(0.4, 0, 0.4), mat_id, 1)
+		get_parent().add_child(mat_drop)
+
+	# Occasional Repair Orb drop
+	if is_boss or randf() < 0.22:
+		var heal_drop := LootPickup.new()
+		heal_drop.setup_heal(global_position + Vector3(-0.4, 0, -0.3), 35 if is_boss else 18)
+		get_parent().add_child(heal_drop)
+
+	GameState.add_xp(int(info["xp"]))
+	GameState.record_enemy_kill(enemy_id)
+	defeated.emit(enemy_id, is_boss, anchor_pos)
+	queue_free()

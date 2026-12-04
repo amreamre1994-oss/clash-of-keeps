@@ -1,0 +1,152 @@
+extends SceneTree
+
+func _fail(msg: String) -> void:
+	printerr("SMOKE TEST FAILED: ", msg)
+	quit(1)
+
+func _initialize() -> void:
+	call_deferred("_run_tests")
+
+func _run_tests() -> void:
+	print("=== Starting Mecha Haven Smoke Tests ===")
+
+	var game_state: Node = root.get_node_or_null("GameState")
+	var game_data: Node = root.get_node_or_null("GameData")
+	if game_state == null or game_data == null:
+		_fail("Autoloads GameState/GameData not present on root in --script mode")
+
+	# 1. Reset clean state into isolated test state
+	var test_save := "user://smoke_test_save.json"
+	game_state.reset_save(test_save)
+	if game_state.level != 1 or game_state.active_quest_id != "q1_scouts":
+		_fail("Initial GameState mismatch")
+
+	# 2. Instantiate GameWorld scene
+	var packed := load("res://scenes/main/game_world.tscn") as PackedScene
+	if packed == null:
+		_fail("Could not load game_world.tscn")
+	var world := packed.instantiate()
+	root.add_child(world)
+
+	await process_frame
+	await process_frame
+
+	# Verify Hub NPCs, Player, Spawner, HUD
+	var npcs := get_nodes_in_group("hub_npcs")
+	if npcs.size() != 3:
+		_fail("Expected 3 Hub NPCs, found %d" % npcs.size())
+	var player := get_first_node_in_group("player") as Node3D
+	if player == null:
+		_fail("Player not instantiated")
+	var enemies := get_nodes_in_group("enemies")
+	if enemies.size() < 15:
+		_fail("Expected >= 15 enemies spawned across zones, found %d" % enemies.size())
+
+	# Verify zone lookup
+	if game_data.get_zone_at_position(Vector3.ZERO) != "hub":
+		_fail("Origin should be hub zone")
+	if game_data.get_zone_at_position(Vector3(60, 0, 0)) != "solar_meadow":
+		_fail("(60,0,0) should be solar_meadow")
+	if game_data.get_zone_at_position(Vector3(0, 0, -60)) != "crystal_canyon":
+		_fail("(0,0,-60) should be crystal_canyon")
+	if game_data.get_zone_at_position(Vector3(-60, 0, 0)) != "crimson_reactor":
+		_fail("(-60,0,0) should be crimson_reactor")
+
+	# 3. Test Quest 1 progression -> turn in -> level up
+	for i in 10:
+		game_state.record_enemy_kill("scout_bot")
+	if not game_state.is_quest_ready_to_turn_in():
+		_fail("Quest 1 should be ready to turn in after 10 scout_bot kills")
+	var old_scrap: int = game_state.scrap
+	if not game_state.turn_in_active_quest():
+		_fail("Failed to turn in Quest 1")
+	if game_state.level < 2:
+		_fail("Turning in Quest 1 (110 XP) should reach Level 2, got %d" % game_state.level)
+	if game_state.scrap <= old_scrap:
+		_fail("Scrap did not increase after quest turn-in")
+
+	# 4. Test Boss 1 death drops sentinel_gear + satisfies Quest 3 + unlocks Laser Rifle
+	game_state.accept_quest("q2_drones")
+	for i in 8:
+		game_state.record_enemy_kill("hover_drone")
+	game_state.add_material("energy_cell", 5)
+	if not game_state.turn_in_active_quest():
+		_fail("Failed to turn in Quest 2")
+
+	if not game_state.accept_quest("q3_boss_sentinel"):
+		_fail("Failed to accept Boss Sentinel quest")
+
+	var boss_sentinel: Node3D = null
+	for e in get_nodes_in_group("enemies"):
+		if e.get("enemy_id") == "boss_sentinel":
+			boss_sentinel = e as Node3D
+			break
+	if boss_sentinel == null:
+		_fail("boss_sentinel not found in world")
+
+	var boss_pos := boss_sentinel.global_position
+	boss_sentinel.take_damage(9999.0, player)
+	await process_frame
+
+	var found_relic_pickup: Node3D = null
+	for p in get_nodes_in_group("pickups"):
+		if p.get("material_id") == "sentinel_gear":
+			found_relic_pickup = p as Node3D
+			break
+	if found_relic_pickup == null:
+		_fail("Killing boss_sentinel did not spawn sentinel_gear LootPickup near %s" % str(boss_pos))
+
+	found_relic_pickup.collect()
+	await process_frame
+
+	if int(game_state.materials.get("sentinel_gear", 0)) < 1:
+		_fail("Collecting sentinel_gear pickup did not increment materials")
+	if not game_state.is_quest_ready_to_turn_in():
+		_fail("Quest 3 should be ready after killing boss_sentinel & looting sentinel_gear")
+	if not game_state.turn_in_active_quest():
+		_fail("Failed to turn in Quest 3")
+
+	# Forge unlock & upgrade laser_rifle
+	game_state.add_scrap(500)
+	if not game_state.can_unlock_weapon("laser_rifle"):
+		_fail("Should be able to unlock laser_rifle with sentinel_gear + scrap")
+	if not game_state.unlock_weapon("laser_rifle"):
+		_fail("Failed to unlock laser_rifle")
+	if game_state.equipped_weapon_id != "laser_rifle":
+		_fail("Newly unlocked laser_rifle should be equipped")
+	if not game_state.upgrade_weapon("laser_rifle"):
+		_fail("Failed to upgrade laser_rifle to Lv2")
+	if int(game_state.owned_weapons["laser_rifle"]) != 2:
+		_fail("laser_rifle level should be 2")
+
+	# 5. Save & Load round-trip
+	game_state.save_game(test_save)
+	var expected_lvl: int = game_state.level
+	var expected_scrap: int = game_state.scrap
+	game_state.level = 1
+	game_state.scrap = 0
+	game_state.owned_weapons = {"plasma_pistol": 1}
+	game_state.load_game(test_save)
+	if game_state.level != expected_lvl or game_state.scrap != expected_scrap or int(game_state.owned_weapons.get("laser_rifle", 0)) != 2:
+		_fail("Save/Load JSON round-trip mismatch")
+
+	# 6. OTA PCK header validation
+	var ota_script = load("res://scripts/boot/ota_loader.gd")
+	var valid_hdr := PackedByteArray([0x47, 0x44, 0x50, 0x43, 1, 0, 0, 0, 4, 0, 0, 0, 4, 0, 0, 0])
+	var bad_hdr := "<!DOCTYPE html>".to_utf8_buffer()
+	if not ota_script.validate_pck_header(valid_hdr):
+		_fail("Valid GDPC header rejected")
+	if ota_script.validate_pck_header(bad_hdr):
+		_fail("Invalid HTML header accepted as PCK")
+	if ota_script.validate_pck_header(PackedByteArray()):
+		_fail("Empty byte array accepted as PCK")
+
+	# Clean test save file & world tree
+	if FileAccess.file_exists(test_save):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(test_save))
+	game_state.reset_save()
+	world.queue_free()
+	await process_frame
+
+	print("ALL SMOKE TESTS PASSED")
+	quit(0)
